@@ -12,7 +12,7 @@ Last updated: 2026-11-30
 | 4. Database migrations | Reviewed and accepted by the owner on 2026-11-30 |
 | 5. Repositories and services | Reviewed and accepted by the owner on 2026-11-30 |
 | 6. Synthetic data | Reviewed and accepted by the owner on 2026-11-30 |
-| 7. MCP server | Implemented on 2026-11-30; **awaiting the owner's review** |
+| 7. MCP server | Reviewed and accepted by the owner on 2026-12-01 |
 | 8. Initial tools | **Next**: not planned in detail or approved |
 | 9 to 11 | Not started |
 
@@ -37,10 +37,12 @@ Last updated: 2026-11-30
 17. Owner accepted milestone 6 and asked for it to be committed and pushed.
 18. Owner approved the milestone 7 plan (OQ-4, 44 to 46).
 19. Built milestone 7.
+20. On the owner's request, created `.env`, started, migrated and loaded the local database, built the jar and added PowerShell commands to `README.md`.
+21. Owner accepted milestone 7 and asked for it to be committed and pushed.
 
 ## Repository state
 
-- Branch `develop`, with remote `origin`; milestones 3 to 6 are committed and pushed. Milestone 7 is not committed.
+- Branch `develop`, with remote `origin`; milestones 3 to 7 are committed and pushed.
 - `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
 - On the machine used for milestone 5 there was no `.env` or project database volume. Follow "First run" in `README.md` to create them.
 - `JAVA_HOME` on that machine did not point to Java 21; `C:\Program Files\Java\jdk-21` was used.

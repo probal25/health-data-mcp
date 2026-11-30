@@ -1,6 +1,6 @@
 # Next Plan: Milestone 8, Initial Tools
 
-**Status: draft summary. Not approved.** Milestone 7 must be reviewed first. Refine this, show it to the owner and wait for approval.
+**Status: draft summary. Not approved.** Refine it, show it to the owner and wait for approval.
 
 ## Objective
 
