@@ -1,7 +1,6 @@
 target/
 # IDE build output
 out/
-.env
 .idea/
 *.iml
 .DS_Store
