@@ -1,37 +1,40 @@
-# Next Plan: Milestone 7, MCP Server
+# Next Plan: Milestone 8, Initial Tools
 
-**Status: draft summary. Not approved.** Refine it, show it to the owner and wait for approval.
+**Status: draft summary. Not approved.** Milestone 7 must be reviewed first. Refine this, show it to the owner and wait for approval.
 
 ## Objective
 
-A working protocol endpoint.
+Useful retrieval through MCP.
 
 ## Done when
 
-A test client lists and calls a trivial health-check tool, and `OQ-4` is decided.
+Protocol and tool tests pass; limits and errors are verified.
 
 ## Scope
 
 | Include | Exclude |
 |---|---|
-| Spring AI MCP server on the chosen transport | Healthcare tools (milestone 8) |
-| One health-check tool without patient data | Patient search (OQ-1) |
-| Protocol test with a client | Authentication (milestone 10) |
+| The tools of architecture section 7 over the existing services | HTTP and authentication (milestone 10) |
+| A way to find a `patientId` (OQ-1) | Client documentation and example questions (milestone 9) |
+| A way to list lab tests (OQ-17) | Writing data |
+| Input parsing, error mapping and response shapes | Audit logging (OQ-3) |
 
 ## Design points to watch
 
-See "MCP trial findings" in `progress.md`.
+See "For milestone 8" in `progress.md`.
 
-- Set `spring.main.keep-alive=true` for STDIO.
-- **Unresolved:** the process did not exit when its input closed. Add and test a clean shutdown.
-- Declare tools read-only; the defaults are not.
-- Keep standard output for protocol messages only.
-- The server must not run in the `migrate` or `load` profile, and those must still exit.
-- `DatabaseConnectionCheck` and startup order.
+- Tool descriptions are what the model reads; state caveats (orders are not administration, empty flag is not "normal", history is not current conditions).
+- Never pass exception messages from unexpected failures to the client.
+- Limit the length of free text (`SYN-000015`) and treat it as data.
+- Unknown and refused patients must look the same.
+- Output schemas for nested records, dates and missing values.
 
 ## Questions to settle in the plan
 
 | Question | Suggestion |
 |---|---|
-| OQ-4: transport | STDIO first, HTTP at milestone 10 |
-| Client revisions | `2026-07-28` only, unless another client needs more |
+| OQ-1: patient search | Limited search by MRN, or family name plus birth date |
+| Which tools come first | One tool end to end, then the rest |
+| Listing lab tests | A small separate tool |
+| Maximum free-text length | To be proposed |
+| Rate limiting (section 7.1) | Decide whether it waits for milestone 10 |

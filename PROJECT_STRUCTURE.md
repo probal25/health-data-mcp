@@ -9,7 +9,7 @@ What each package and file is for. Design reasons are in [PROPOSED_ARCHITECTURE.
 | `domain` | What the healthcare data means | The JDK only |
 | `application` | What the system does, and who may do it | `domain` |
 | `persistence` | How data is read from PostgreSQL | `domain`, `application.repository` |
-| `mcp` | How AI clients call the system (empty until milestone 7) | `domain`, `application` except `repository` |
+| `mcp` | How AI clients call the system | `domain`, `application` except `repository` |
 | `loader` | How synthetic data is created and written; `load` profile only | `domain` |
 
 `ArchitectureTests` checks these rules. Nothing depends on `loader`.
@@ -69,6 +69,7 @@ Plain Java records and enums, with no Spring or SQL.
 | | `LabResultService` | Use case: lab results, optionally for one test |
 | | `MedicationOrderService` | Use case: medication order history |
 | | `UnknownLabTestException` | The requested LOINC code does not exist |
+| | `HealthService` | Use case: can the database be reached? |
 | `access` | `PatientAccess` | The gate every use case passes before reading patient data |
 | | `AccessPolicy` | Interface: may this caller read this patient? |
 | | `LocalDeveloperAccessPolicy` | Current policy: allows everything, for local use only |
@@ -80,6 +81,7 @@ Plain Java records and enums, with no Spring or SQL.
 | | `DiagnosisRepository` | Interface: read diagnoses |
 | | `LabResultRepository` | Interface: read lab tests and results |
 | | `MedicationOrderRepository` | Interface: read medication orders |
+| | `DatabaseStatusRepository` | Interface: is the database reachable? |
 | `result` | `PatientSummary` | What the summary use case returns |
 | | `LabHistory` | What the lab result use case returns |
 | `config` | `ApplicationConfiguration` | Provides the clock |
@@ -99,10 +101,19 @@ The repository interfaces belong to `application` because the services decide wh
 | | `JdbcMedicationOrderRepository` | SQL for medication orders |
 | | `Columns` | Shared column reading and time conversion |
 | `health` | `DatabaseConnectionCheck` | Stops startup early if the database is unreachable |
+| | `JdbcDatabaseStatusRepository` | Reports whether the database answers now |
 
-### `mcp`
+### `mcp`: the protocol adapter
 
-Empty until milestone 7. Tools will only translate requests and results.
+Tools only translate requests and results. `stdio` manages the process in the `stdio` profile.
+
+| Package | File | Purpose |
+|---|---|---|
+| `tool` | `HealthTool` | The `check_health` tool |
+| | `HealthStatus` | Its response |
+| `stdio` | `StdioConfiguration` | Replaces the transport and refuses unsafe profile combinations |
+| | `StdioSessionLifecycle` | Keeps the process running until input ends, then closes the application |
+| | `EndOfInputStream` | Signals the end of standard input |
 
 ### `loader`: synthetic data
 
@@ -150,6 +161,8 @@ and hands it to `writer`.
 | `src/main/resources/application.yaml` | Default settings: connect as the read-only role |
 | `src/main/resources/application-migrate.yaml` | `migrate` profile: run Flyway as the owner |
 | `src/main/resources/application-load.yaml` | `load` profile: connect as the loader role |
+| `src/main/resources/application-stdio.yaml` | `stdio` profile: serve MCP over standard input and output |
+| `src/main/resources/logback-spring.xml` | Console logging; on standard error in the `stdio` profile |
 | `src/main/resources/db/migration/V1__tables.sql` | Tables, keys and row rules |
 | `.../V2__indexes_and_exclusion.sql` | Indexes and the inpatient overlap rule |
 | `.../V3__triggers.sql` | Rules that need triggers |
@@ -165,6 +178,14 @@ Paths are below `src/test/java/ws/probal/healthdata/`.
 | | `DatabaseTest` | Base class: migrated, empty database and row builders |
 | | `RetrievalTest` | Base class: the application on that database, reading as the app role |
 | | `SyntheticData` | Builds and loads the synthetic dataset |
+| | `ServerCommand`, `RunningServer` | Start the server as a separate process |
+| `mcp` | `McpProtocolTests` | The MCP SDK client discovers, lists and calls |
+| | `StdioProcessTests` | Clean standard output, and when the process ends |
+| | `DatabaseOutageTests` | A stopped database is reported without details |
+| | `McpStartupTests` | Only the `stdio` profile serves MCP |
+| `mcp.tool` | `HealthToolTests` | Response mapping |
+| `mcp.stdio` | `EndOfInputStreamTests` | End of input is signalled once |
+| `application.service` | `HealthServiceTests` | The health use case |
 | `loader` | `SyntheticDataRuleTests` | Loaded data obeys every rule, and each rule detects a bad row |
 | | `DataRule` | The rules the database does not enforce, as SQL |
 | `loader.run` | `DatasetAssemblerTests` | Repeatability, MRNs and settings |
@@ -202,4 +223,4 @@ Paths are below `src/test/java/ws/probal/healthdata/`.
 | A synthetic case | `loader.scenario`, with a test in `ScenarioRetrievalTests` |
 | A reference code | `ReferenceCatalog`, after checking it against its official source |
 | A schema change | A new migration with its grants |
-| An MCP tool | `mcp` |
+| An MCP tool | `mcp.tool`; call a service, set the read-only annotations and add it to `McpProtocolTests` |

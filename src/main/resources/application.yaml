@@ -9,5 +9,13 @@ spring:
     # Read-only role. Migrations use another role, see application-migrate.yaml.
     username: healthdata_app
     password: ${DB_APP_PASSWORD:}
+    hikari:
+      # Milliseconds. Reports an unavailable database quickly (default 30 seconds).
+      connection-timeout: 5000
   flyway:
     enabled: false
+  ai:
+    mcp:
+      server:
+        # Only the stdio profile serves MCP, see application-stdio.yaml.
+        enabled: false

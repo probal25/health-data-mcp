@@ -12,8 +12,9 @@ Last updated: 2026-11-30
 | 4. Database migrations | Reviewed and accepted by the owner on 2026-11-30 |
 | 5. Repositories and services | Reviewed and accepted by the owner on 2026-11-30 |
 | 6. Synthetic data | Reviewed and accepted by the owner on 2026-11-30 |
-| 7. MCP server | **Next**: not planned in detail or approved |
-| 8 to 11 | Not started |
+| 7. MCP server | Implemented on 2026-11-30; **awaiting the owner's review** |
+| 8. Initial tools | **Next**: not planned in detail or approved |
+| 9 to 11 | Not started |
 
 ## History
 
@@ -34,13 +35,26 @@ Last updated: 2026-11-30
 15. Owner approved the milestone 6 plan with all recommendations (OQ-35, 37 to 43).
 16. Built milestone 6.
 17. Owner accepted milestone 6 and asked for it to be committed and pushed.
+18. Owner approved the milestone 7 plan (OQ-4, 44 to 46).
+19. Built milestone 7.
 
 ## Repository state
 
-- Branch `develop`, with remote `origin`; milestones 3 to 6 are committed and pushed.
+- Branch `develop`, with remote `origin`; milestones 3 to 6 are committed and pushed. Milestone 7 is not committed.
 - `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
 - On the machine used for milestone 5 there was no `.env` or project database volume. Follow "First run" in `README.md` to create them.
 - `JAVA_HOME` on that machine did not point to Java 21; `C:\Program Files\Java\jdk-21` was used.
+
+## What milestone 7 added
+
+| Path | Purpose |
+|---|---|
+| `src/main/java/.../mcp/{tool,stdio}/` | `check_health` tool; STDIO session handling |
+| `.../application/service/HealthService`, its repository interface and JDBC implementation | Health use case |
+| `src/main/resources/{application-stdio.yaml,logback-spring.xml}` | `stdio` profile and logging |
+| `src/test/java/.../mcp/`, `support/{ServerCommand,RunningServer}` | Protocol, process, outage and profile tests |
+
+No differences from the milestone 7 plan.
 
 ## What milestone 6 added
 
@@ -79,7 +93,7 @@ The sub-package layout is approved (architecture section 3.6).
 
 ## Last verification
 
-`./mvnw clean verify` on Java 21: 347 tests passed. A temporary Compose project migrated, loaded both sizes, refused a second load and was removed. Details in architecture section 2.7.
+`./mvnw clean verify` on Java 21: 366 tests passed. With a temporary Compose project (since removed), Claude Code 2.1.332 called `check_health` on the packaged jar. Details in architecture section 2.8.
 
 ```sh
 sdk env
@@ -104,15 +118,18 @@ Ports 5432 and 5433 belong to the owner's other containers. Do not touch them.
 - The app does not check at startup that the schema is migrated.
 - A new patient use case must call `PatientAccess.require` first and be added to `AccessControlTests`.
 
-## For milestones 7 and 8
+## For milestone 8
 
+- Spring AI passes unexpected tool exceptions to the client; map errors so that no internal details leak.
+- Add each tool to `McpProtocolTests`, which currently expects only `check_health`. Set read-only annotations: the defaults are destructive.
+- Remove `mcp.stdio` when a Spring AI release fixes spring-ai #7490; keep `StdioProcessTests`.
 - Tools build `Caller`, `DateRange` and `ResultLimit`, and map `InvalidRequestException`, `PatientNotAccessibleException` and `UnknownLabTestException` to tool errors.
 - Parsing date strings belongs to the tool layer.
 - Still to design: patient search (OQ-1), listing available lab tests (OQ-17), a length limit on free text.
 - Test data for these: `SYN-000013` and `SYN-000014` share a name; `SYN-000015` has long and instruction-like text.
 - Replace `LocalDeveloperAccessPolicy` at milestone 10.
 
-## MCP trial findings
+## MCP trial findings (milestone 3; applied at milestone 7)
 
 A temporary Spring AI 2.1.0 STDIO server (in a session scratchpad, not in the project) worked with Claude Code 2.1.332 over MCP 2026-07-28: `server/discover`, `tools/list`, `tools/call`.
 
@@ -120,18 +137,16 @@ A temporary Spring AI 2.1.0 STDIO server (in a session scratchpad, not in the pr
 |---|---|
 | Starter `spring-ai-starter-mcp-server`; `spring.ai.mcp.server.stdio=true`, `protocol=MODERN`; `web-application-type=none` | Starting configuration |
 | Process exits at once without `spring.main.keep-alive=true` | Set it |
-| **Unresolved:** with it set, the process does not exit when input closes; an orphan remained | Add and test clean shutdown |
+| With it set, the process does not exit when input closes; an orphan remained | Resolved without `keep-alive`, see architecture section 2.8 |
 | Tools default to `readOnlyHint: false`, `destructiveHint: true` | Declare tools read-only |
 | Only `2026-07-28` advertised | Older clients need other configuration |
 | Console logging was disabled | Keep standard output for protocol messages only |
 
-The trial does not decide the transport (OQ-4).
 
 ## Open decisions
 
 | ID | Topic | Recommendation |
 |---|---|---|
 | OQ-1 | How users find a `patientId` (milestone 8) | Limited patient search |
-| OQ-4 | Transport and authentication | STDIO first, HTTP at milestone 10 |
 
 Still Proposed: Spring Security, Claude Code as client, tool catalogue, remaining security and testing proposals, roadmap.

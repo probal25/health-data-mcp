@@ -33,7 +33,7 @@ class ArchitectureTests {
     void applicationClassesAreExamined() {
         assertThat(CLASSES).extracting(javaClass -> javaClass.getSimpleName())
                 .contains("Patient", "PatientAccess", "JdbcPatientRepository",
-                        "SyntheticDataWriter");
+                        "SyntheticDataWriter", "HealthTool");
     }
 
     @Test
@@ -69,8 +69,14 @@ class ArchitectureTests {
     void mcpDoesNotReachIntoPersistence() {
         noClasses().that().resideInAPackage(MCP)
                 .should().dependOnClassesThat().resideInAPackage(PERSISTENCE)
-                // There are no MCP classes until milestone 7.
-                .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    @Test
+    void mcpDoesNotUseDatabaseApis() {
+        noClasses().that().resideInAPackage(MCP)
+                .should().dependOnClassesThat()
+                .resideInAnyPackage("java.sql..", "javax.sql..", "org.springframework.jdbc..")
                 .check(CLASSES);
     }
 
@@ -95,7 +101,6 @@ class ArchitectureTests {
     void mcpCannotBypassTheServices() {
         noClasses().that().resideInAPackage(MCP)
                 .should().dependOnClassesThat().resideInAPackage(REPOSITORY)
-                .allowEmptyShould(true)
                 .check(CLASSES);
     }
 

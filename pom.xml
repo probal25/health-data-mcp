@@ -21,10 +21,28 @@
         <java.version>21</java.version>
         <!-- Not managed by the Spring Boot parent. -->
         <archunit.version>1.5.1</archunit.version>
+        <spring-ai.version>2.1.0</spring-ai.version>
     </properties>
 
-    <!-- Versions come from the Spring Boot parent. Spring AI is added in milestone 7. -->
+    <dependencyManagement>
+        <dependencies>
+            <!-- Also fixes the version of the MCP Java SDK. -->
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <!-- Versions come from the Spring Boot parent and the Spring AI BOM. -->
     <dependencies>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jdbc</artifactId>

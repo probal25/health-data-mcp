@@ -4,7 +4,7 @@ Read-only retrieval of **synthetic** healthcare data through MCP.
 Design: [PROPOSED_ARCHITECTURE.md](PROPOSED_ARCHITECTURE.md).
 Purpose of each package and file: [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
-Current stage: milestone 6 (synthetic data). There are no MCP tools yet.
+Current stage: milestone 7 (MCP server). The only MCP tool is `check_health`; no tool returns patient data yet.
 
 The access policy currently allows every caller to read every synthetic patient. Keep the application local.
 
@@ -28,6 +28,59 @@ docker compose up -d --wait # start PostgreSQL 18 on localhost:5434
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=load     # fill the empty database
 ./mvnw spring-boot:run      # connects read-only, logs the database version, then exits
 ```
+
+Compose stops with `required variable ... is missing a value` when `.env` is missing or incomplete.
+
+### Windows PowerShell
+
+The other commands in this file are for a Unix shell. In PowerShell use `.\mvnw.cmd` instead of
+`./mvnw`, and put quotes around each `-D...` argument. Set `JAVA_HOME` to a JDK 21.
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+notepad .env                # set the four local passwords
+docker compose up -d --wait
+.\mvnw.cmd verify
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=migrate"
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=load"
+.\mvnw.cmd spring-boot:run
+```
+
+## MCP server
+
+The `stdio` profile serves MCP revision `2026-07-28` over standard input and output, to a client
+that starts the process itself. It has no authentication: use it locally only.
+
+```sh
+docker compose up -d --wait
+./mvnw package              # builds target/health-data-mcp-0.1.0-SNAPSHOT.jar
+```
+
+Register it with Claude Code, from the project root:
+
+```sh
+claude mcp add health-data -- "$JAVA_HOME/bin/java" \
+  -jar "$PWD/target/health-data-mcp-0.1.0-SNAPSHOT.jar" --spring.profiles.active=stdio
+```
+
+In PowerShell, build with `.\mvnw.cmd package` and register on one line:
+
+```powershell
+claude mcp add health-data -- "$env:JAVA_HOME\bin\java.exe" -jar "$PWD\target\health-data-mcp-0.1.0-SNAPSHOT.jar" --spring.profiles.active=stdio
+```
+
+Then ask Claude Code to check the health of the server.
+
+| Tool | Returns |
+|---|---|
+| `check_health` | `status` and `database`, each `UP` or `DOWN` |
+
+- Start the client from the project root, so that the server finds `.env`.
+- Run the jar, not `spring-boot:run`: Maven writes to standard output, which carries only protocol messages.
+- Logs go to standard error. A client may label them as errors.
+- The server stops when the client closes its input. It does not start if the database is unreachable.
+- On Windows a running server locks the jar; disconnect the client before rebuilding.
+- `stdio` cannot be combined with the `migrate` or `load` profile.
 
 ## Database roles
 
@@ -60,6 +113,12 @@ All people and events are invented. The `load` profile fills an **empty**, migra
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=load      # 50 patients
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=load \
   -Dspring-boot.run.arguments=--healthdata.synthetic.size=large   # 2,000 patients
+```
+
+In PowerShell, the large load is:
+
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=load" "-Dspring-boot.run.arguments=--healthdata.synthetic.size=large"
 ```
 
 | Setting (`healthdata.synthetic.`) | Default | Meaning |

@@ -4,7 +4,7 @@
 |---|---|
 | **Document status** | Schema design, project setup, migration, retrieval and synthetic data decisions approved on 2026-11-30; other areas awaiting review |
 | **Date** | 2026-11-30 |
-| **Stage** | Milestone 6 (synthetic data) implemented and accepted on 2026-11-30. No MCP tools exist yet. |
+| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and awaiting review; milestones 3 to 6 accepted. The only MCP tool is `check_health`. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -15,7 +15,7 @@
 | **Proposed** | A recommendation in this document that has not been confirmed |
 | **Pending** | An open decision, listed in [section 12](#12-open-questions-and-pending-decisions) as `OQ-n` |
 
-The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2, the migration decisions in section 12.3, the retrieval decisions in section 12.4 and the synthetic data decisions in section 12.5 were accepted on 2026-11-30. Anything else not marked **Approved** is not final.
+The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2, the migration decisions in section 12.3, the retrieval decisions in section 12.4, the synthetic data decisions in section 12.5 and the MCP server decisions in section 12.6 were accepted on 2026-11-30. Anything else not marked **Approved** is not final.
 
 ## Table of Contents
 
@@ -117,7 +117,7 @@ The trial server was throwaway and is not part of the project. It does **not** d
 Findings to apply at milestones 7 and 8:
 
 - A non-web STDIO server needs `spring.main.keep-alive=true`. Without it the trial process exited immediately after startup.
-- **Unresolved:** with keep-alive enabled, the trial server did not exit when its input closed, and one process was left running after Claude Code finished. Milestone 7 must add and test a clean shutdown. The process stopped normally on a termination signal.
+- **Unresolved:** with keep-alive enabled, the trial server did not exit when its input closed, and one process was left running after Claude Code finished. Milestone 7 must add and test a clean shutdown. The process stopped normally on a termination signal. Resolved at milestone 7 (section 2.8).
 - The modern server advertised only `2026-07-28`, so clients limited to older revisions would need another configuration.
 - Tool annotations defaulted to `readOnlyHint: false` and `destructiveHint: true`. Read-only tools must set them explicitly.
 - Standard output must carry only protocol messages; the trial disabled console logging.
@@ -186,11 +186,36 @@ Limitations:
 - No admission source describes a birth in hospital, so the newborn has only an outpatient check.
 - Generated histories are simpler and more regular than real ones.
 
+### 2.8 Milestone 7 results (2026-11-30)
+
+| Check | Result |
+|---|---|
+| `./mvnw clean verify` on Java 21 | Passed: 366 tests |
+| MCP Java SDK 2.2.0 client with the server as a separate process | Discovery, tool list and tool call succeeded over `2026-07-28`; an unknown tool was rejected |
+| Standard output | Only JSON-RPC messages; logs went to standard error |
+| Input closed, before or after a request | The process ended with exit code 0 |
+| Database unreachable at start-up | The process ended with an error and wrote nothing to standard output |
+| Database stopped while running | `check_health` returned `DOWN` without connection details |
+| Shutdown handling, or the move of logs to standard error, removed in a scratch copy | The process tests failed, so they detect both |
+| Packaged jar, temporary Compose database, Claude Code 2.1.332 | Connected, called `check_health` (`UP`), closed the server; no process remained |
+
+How the server works:
+
+- Only the `stdio` profile serves MCP. It refuses to start together with `migrate` or `load`.
+- In Spring AI 2.1.0 a `MODERN` STDIO server exits right after start-up ([spring-ai #7490](https://github.com/spring-projects/spring-ai/issues/7490)). `spring.main.keep-alive=true`, used in the milestone 3 trial, keeps it running even after the client has gone.
+- Instead, `mcp.stdio` replaces the transport bean, holds one non-daemon thread and closes the application when input ends. Remove it once a Spring AI release does this.
+
+Limitations:
+
+- A request still being processed when input closes gets no response.
+- A database that accepts connections but does not answer could delay `check_health` beyond the client's patience: only obtaining a connection is limited, to 5 seconds.
+- Unexpected exceptions in a tool are passed to the client by Spring AI. `check_health` handles database failures itself; error mapping for other tools belongs to milestone 8.
+
 ---
 
 ## 3. System Architecture
 
-**Status:** the layering principles are **Approved**. Protocol revision 2026-07-28 is **Approved**, subject to a connection test. The module layout (section 3.6) is **Approved**. Transport is Pending.
+**Status:** the layering principles are **Approved**. Protocol revision 2026-07-28 is **Approved** and has been tested (section 2.8). The module layout (section 3.6) is **Approved**. The transport is STDIO for now (**Approved**, `OQ-4`).
 
 ### 3.1 Architecture diagram
 
@@ -313,6 +338,7 @@ These are packages under `ws.probal.healthdata` in one Maven module. An ArchUnit
 | `domain` | `patient`, `encounter`, `diagnosis`, `lab`, `medication`, `query` | Healthcare subject; `query` holds request values |
 | `application` | `service`, `access`, `repository`, `result`, `config` | Role |
 | `persistence` | `repository`, `health` | Role |
+| `mcp` | `tool`, `stdio` | Role (approved with the milestone 7 plan) |
 | `loader` | `catalog`, `model`, `scenario`, `generator`, `writer`, `run` | Step of a load |
 
 Additional rules, also tested: `persistence` uses only `application.repository` from the application; `application.access` does not depend on `application.service`; `mcp` may not use repositories, so it cannot skip the access check.
@@ -854,7 +880,7 @@ All people and events are invented. Identifiers are illustrative; times are UTC;
 
 ## 7. MCP Tool Catalogue
 
-**Status:** all five tools are Proposed and none is implemented. The services behind them exist (milestone 5): `PatientSummaryService`, `AdmissionService`, `DiagnosisService`, `LabResultService` and `MedicationOrderService`.
+**Status:** all five tools are Proposed and none is implemented. The only existing tool is `check_health` (`OQ-46`), which returns no patient data. The services behind the five exist (milestone 5): `PatientSummaryService`, `AdmissionService`, `DiagnosisService`, `LabResultService` and `MedicationOrderService`.
 
 > **Gap to resolve first (`OQ-1`):** every tool needs a `patientId`, but no tool finds one. A user who knows only a name or MRN cannot start. A narrowly limited `search_patients` tool is recommended.
 
@@ -971,7 +997,7 @@ Conceptual output:
 | Access mode | Read-only retrieval | **Approved** |
 | Database privilege | Application role limited to reading clinical tables | **Approved** |
 | Minimization | No national identifiers, addresses, phone numbers, email or clinical notes | **Approved** |
-| Authentication | Depends on transport, below | Pending (`OQ-4`) |
+| Authentication | None over STDIO, local use only; added with HTTP at milestone 10 | **Approved** (`OQ-4`) |
 | Authorization | One service-layer check: may this caller read this patient? The policy currently allows the local developer everything | **Approved** (`OQ-18`) |
 | Input validation | Strict types, formats and limits; parameterized queries | Proposed |
 | Errors | Generic messages with a correlation identifier; no SQL, stack traces or hints about other patients | Proposed |
@@ -1162,7 +1188,7 @@ Split out a separate service only for a concrete reason, such as independent sca
 
 ## 12. Open Questions and Pending Decisions
 
-Sections 12.1 to 12.5 record approved decisions. Items in section 12.6 are **Pending**, and a recommendation there is not an approval.
+Sections 12.1 to 12.6 record approved decisions. Items in section 12.7 are **Pending**, and a recommendation there is not an approval.
 
 ### 12.1 Approved schema decisions (2026-11-30)
 
@@ -1239,18 +1265,28 @@ Approved with the milestone 5 plan:
 | OQ-42 | Instruction-like free text | One harmless example in a scenario patient | Only in tool tests | It disturbs normal use |
 | OQ-43 | When do rule checks run? | In tests only | Also before the loader commits | Data can come from outside the loader |
 
-### 12.6 Needed before tools and security (milestones 7 to 10)
+### 12.6 Approved MCP server decisions (milestone 7, 2026-11-30)
+
+| ID | Question | Approved decision | Alternatives not chosen | Revisit if |
+|---|---|---|---|---|
+| OQ-4 | Which transport and authentication? | STDIO without authentication now, local use only; Streamable HTTP with authentication at milestone 10 | HTTP now | Another machine or user needs access |
+| OQ-44 | When does the server run? | Only in the `stdio` profile, never with `migrate` or `load` | In the default profile | |
+| OQ-45 | How does the server end? | Own transport bean; the application closes when input ends; no `keep-alive` | Wait for Spring AI 2.1.1 | A release handles it |
+| OQ-46 | What is the health tool? | `check_health`: `status` and `database`, nothing else | Fixed reply | More dependencies need checking |
+
+With `OQ-10`, the server offers revision `2026-07-28` only.
+
+### 12.7 Needed before tools and security (milestones 8 to 10)
 
 | ID | Question | Why it matters | Alternatives | Recommendation |
 |---|---|---|---|---|
 | OQ-1 | How does a user find a `patientId`? (deferred to milestone 8) | Tools are unusable without it | Search tool; user supplies ID; lookup by MRN only | Limited search by MRN, or family name plus birth date |
-| OQ-4 | Which transport and authentication? | Determines security possibilities | STDIO; Streamable HTTP; STDIO then HTTP | STDIO, then HTTP at milestone 10 |
 
 ---
 
 ## 13. Implementation Roadmap
 
-**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 6 are accepted (sections 2.4 to 2.7). Milestone 7 onward has not started.
+**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 6 are accepted (sections 2.4 to 2.7). Milestone 7 is implemented and awaits review (section 2.8). Milestone 8 onward has not started.
 
 > **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
 
@@ -1268,7 +1304,7 @@ Approved with the milestone 5 plan:
 | 10 | **Security and authorization:** controlled access | Authentication, patient-level policy, audit log, safe errors | OAuth concepts, Spring Security, threat modelling | Authorization matrix passes; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 
-**Next step:** plan milestone 7 (MCP server). Implementation waits for your approval.
+**Next step:** review milestone 7, then plan milestone 8 (initial tools). Implementation waits for your approval.
 
 ---
 

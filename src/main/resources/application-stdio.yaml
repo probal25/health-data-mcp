@@ -1,0 +1,23 @@
+# Serves MCP over standard input and output until input is closed. Run the packaged jar,
+# because build tool messages on standard output would break the protocol:
+#   java -jar target/health-data-mcp-0.1.0-SNAPSHOT.jar --spring.profiles.active=stdio
+# Logging goes to standard error, see logback-spring.xml.
+spring:
+  main:
+    web-application-type: none
+    banner-mode: "off"
+  ai:
+    mcp:
+      server:
+        enabled: true
+        stdio: true
+        # Serves protocol revision 2026-07-28 only.
+        protocol: MODERN
+        name: health-data-mcp
+        version: "@project.version@"
+        instructions: >-
+          Read-only access to synthetic healthcare data. All people and events are invented.
+        capabilities:
+          resource: false
+          prompt: false
+          completion: false
