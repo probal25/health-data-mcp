@@ -7,10 +7,11 @@ Last updated: 2026-11-30
 | Milestone (architecture section 13) | State |
 |---|---|
 | 1. Domain model | Decisions approved |
-| 2. PostgreSQL schema | Approved; reviewed on paper only, never run in a database |
+| 2. PostgreSQL schema | Approved; now run in a database by milestone 4 |
 | 3. Project setup | Reviewed and accepted by the owner on 2026-11-30 |
-| 4. Database migrations | Plan approved on 2026-11-30; not implemented |
-| 5 to 11 | Not started |
+| 4. Database migrations | Reviewed and accepted by the owner on 2026-11-30 |
+| 5. Repositories and services | **Next**: not planned in detail or approved |
+| 6 to 11 | Not started |
 
 ## History
 
@@ -21,40 +22,49 @@ Last updated: 2026-11-30
 5. Owner approved the milestone 3 plan with package `ws.probal.healthdata`, JUnit 6 and the four-package layout.
 6. Built milestone 3 and ran the Claude Code connection trial.
 7. Created these handoff notes.
+8. Owner accepted milestone 3, approved the milestone 4 plan (OQ-27 to OQ-36) and asked for the milestone 3 commit.
+9. Built milestone 4. Owner approved recreating the local database volume.
+10. Owner reviewed and accepted milestone 4.
 
 ## Repository state
 
-- Branch `master`; the first commit holds milestone 3.
-- `.env` holds a generated local database password and is ignored by Git. Never copy it into notes or commits.
-- `.idea/` is ignored. `.ai-prompts/` and `.ai-task/` are not ignored.
-- The Compose database was running and healthy on `localhost:5434` when these notes were written. It had no project tables.
+- Branch `master`; milestones 3 and 4 are committed. Nothing has been pushed.
+- `.env` holds generated local database passwords and is ignored by Git. Never copy it into notes or commits.
+- `.idea/`, `out/` and `.mcp.json` are ignored.
+- The Compose database was running on `localhost:5434`, migrated to version 4, with no data.
 
-## What exists
+## What milestone 4 added
 
 | Path | Purpose |
 |---|---|
-| `pom.xml`, `mvnw`, `.mvn/` | Maven 3.9.16 wrapper, Spring Boot 4.2.0, project-level Maven settings |
-| `.sdkmanrc` | JDK 21.0.6 (machine default is Java 8) |
-| `compose.yaml`, `.env.example` | PostgreSQL 18, volume at `/var/lib/postgresql` |
-| `src/main/java/ws/probal/healthdata/` | Application class; `domain`, `application`, `persistence`, `mcp` packages |
-| `persistence/DatabaseConnectionCheck.java` | Logs the database version at startup |
-| `src/main/resources/application.yaml` | Datasource; imports `.env` |
-| `src/test/java/.../DatabaseConnectionTests.java` | Testcontainers connection test |
-| `README.md` | Run and stop instructions |
+| `docker/initdb/01-roles.sql` | Owner, loader and read-only app roles; shared by Compose and tests |
+| `src/main/resources/db/migration/V1` to `V4` | Tables, indexes and exclusion, triggers, grants |
+| `src/main/resources/application-migrate.yaml` | Flyway as the owner; disabled by default |
+| `src/test/java/.../database/` | Constraint, trigger, concurrency, role and startup tests |
+| `src/test/resources/fixtures/` | Architecture section 6.7 examples |
 
 ## Last verification
 
-`./mvnw clean verify` on Java 21: 1 test passed. The application connected to PostgreSQL 18.7.
+`./mvnw clean verify` on Java 21: 185 tests passed. With the row lock removed in a scratch copy, both concurrency tests failed as expected. The recreated local database migrated and the app connected.
 
 ```sh
 sdk env
 docker compose up -d --wait
 ./mvnw verify
+./mvnw spring-boot:run -Dspring-boot.run.profiles=migrate
 ./mvnw spring-boot:run   # connects, then exits
 docker compose down
 ```
 
 Ports 5432 and 5433 belong to the owner's other containers. Do not touch them.
+
+## Notes for later milestones
+
+- `DatabaseTest` (test code) offers a migrated container and row builders. Reuse it for repository tests.
+- The fixtures set explicit IDs, so identity sequences do not advance. Default inserts after loading them collide. The milestone 6 loader must handle this.
+- Loader has no `DELETE` or `TRUNCATE` (OQ-35, milestone 6).
+- Each new table needs its own grants.
+- The app does not check at startup that the schema is migrated.
 
 ## MCP trial findings (for milestones 7 and 8)
 

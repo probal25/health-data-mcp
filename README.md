@@ -3,7 +3,7 @@
 Read-only retrieval of **synthetic** healthcare data through MCP.
 Design: [PROPOSED_ARCHITECTURE.md](PROPOSED_ARCHITECTURE.md).
 
-Current stage: milestone 3 (project setup). There are no tables or MCP tools yet.
+Current stage: milestone 4 (database migrations). There are no repositories or MCP tools yet.
 
 ## Requirements
 
@@ -17,12 +17,36 @@ Maven is provided by the wrapper (`./mvnw`).
 Run all commands from the project root.
 
 ```sh
-cp -n .env.example .env     # then set a local password in .env
+cp -n .env.example .env     # then set the four local passwords in .env
 sdk env                     # select Java 21
 docker compose up -d --wait # start PostgreSQL 18 on localhost:5434
 ./mvnw verify               # build and test (tests start their own database)
-./mvnw spring-boot:run      # connects, logs the database version, then exits
+./mvnw spring-boot:run -Dspring-boot.run.profiles=migrate  # create or update the schema
+./mvnw spring-boot:run      # connects read-only, logs the database version, then exits
 ```
+
+## Database roles
+
+| Role | Used by | Can |
+|---|---|---|
+| `DB_USER` (superuser) | Initialisation and manual inspection | Everything |
+| `healthdata_owner` | `migrate` profile | Create and change the schema |
+| `healthdata_loader` | Data loading (milestone 6) | Select, insert, update |
+| `healthdata_app` | The application | Select |
+
+`docker/initdb/01-roles.sql` creates the project roles **only when the database volume is empty**.
+
+## Migrations
+
+Migrations are in `src/main/resources/db/migration/`. Run the `migrate` command after adding one.
+Grant the roles access to any new table in the same or a later migration.
+
+Until the migrations are shared, they may be edited; then recreate the local database.
+Afterwards, only add new versions.
+
+Writes that touch admissions, or an encounter's class or times, must use `READ COMMITTED`
+(the PostgreSQL default). Discharging a patient must update `admission` and `encounter`
+in one transaction.
 
 ## Stop
 
@@ -31,7 +55,8 @@ docker compose down         # keeps the data
 docker compose down -v      # deletes the local database volume
 ```
 
-Changing the database password in `.env` after the first start has no effect on an existing volume.
+Changing a database password in `.env` after the first start has no effect on an existing volume.
+A volume created before milestone 4 has no project roles, so recreate it.
 
 ## Maven settings
 

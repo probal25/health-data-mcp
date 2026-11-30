@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Document status** | Schema design and project setup approved on 2026-11-30; other areas awaiting review |
+| **Document status** | Schema design, project setup and migration decisions approved on 2026-11-30; other areas awaiting review |
 | **Date** | 2026-11-30 |
-| **Stage** | Milestone 3 (project setup) completion criteria met on 2026-11-30. No tables or healthcare tools exist yet. |
+| **Stage** | Milestone 3 accepted. Milestone 4 (database migrations) implemented and accepted on 2026-11-30. No repositories or healthcare tools exist yet. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -15,7 +15,7 @@
 | **Proposed** | A recommendation in this document that has not been confirmed |
 | **Pending** | An open decision, listed in [section 12](#12-open-questions-and-pending-decisions) as `OQ-n` |
 
-The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1) and the project setup decisions in section 12.2 were accepted on 2026-11-30. Anything else not marked **Approved** is not final.
+The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2 and the migration decisions in section 12.3 were accepted on 2026-11-30. Anything else not marked **Approved** is not final.
 
 ## Table of Contents
 
@@ -120,6 +120,23 @@ Findings to apply at milestones 7 and 8:
 - The modern server advertised only `2026-07-28`, so clients limited to older revisions would need another configuration.
 - Tool annotations defaulted to `readOnlyHint: false` and `destructiveHint: true`. Read-only tools must set them explicitly.
 - Standard output must carry only protocol messages; the trial disabled console logging.
+
+### 2.5 Milestone 4 results (2026-11-30)
+
+| Check | Result |
+|---|---|
+| `./mvnw clean verify` on Java 21 | Passed: 185 tests against PostgreSQL 18 started by Testcontainers |
+| Concurrency tests with the row lock removed from a scratch copy | Both failed, so they detect a missing lock |
+| Recreated Compose database, `migrate` profile | Four migrations applied to PostgreSQL 18.7 |
+| Application with the default profile | Connected as `healthdata_app` without migrating |
+| Local privileges | App: `SELECT` on nine tables. Loader: `SELECT`, `INSERT`, `UPDATE` on nine tables |
+
+Roles are created by `docker/initdb/01-roles.sql`, which Docker Compose and the tests share. The Compose administrator (`DB_USER`) remains a superuser used only for initialisation and inspection.
+
+Limitations:
+
+- The application does not check at startup that the schema is migrated.
+- Changes to an encounter's class or times, with or without an admission, require `READ COMMITTED`.
 
 ---
 
@@ -610,10 +627,11 @@ Surrogate keys are `BIGINT GENERATED ALWAYS AS IDENTITY`. Every column is `NOT N
 
 | Table | Rule | Why |
 |---|---|---|
-| `patient` | `mrn` matches the synthetic `SYN-` format; `date_of_birth` not before 1900-01-01 | Marks data as synthetic; catches bad dates |
-| All | Required text is not blank | An empty string is not a value |
+| `patient` | `mrn` is `SYN-` plus six digits (`OQ-33`); `date_of_birth` not before 1900-01-01 | Marks data as synthetic; catches bad dates |
+| All | Required text, and optional text when present, is not blank (`OQ-28`) | An empty string is not a value |
+| All | Clinical dates and times are finite, never `infinity` (`OQ-27`) | Prevents meaningless periods |
 | All status columns | Value is in the allowed list | Stops typos becoming categories |
-| `encounter` | `ended_at >= started_at` | No negative durations |
+| `encounter` | `ended_at >= started_at`; for `INPATIENT`, `ended_at > started_at` (`OQ-29`) | No negative durations, and no empty stay that escapes the overlap rule |
 | `admission` | `discharged_at >= admitted_at` | No discharge before admission |
 | `admission` | `discharged_at` and `discharge_disposition` set together | No half-completed discharge |
 | `lab_result` | `PENDING`/`CANCELLED`: no value. `FINAL`/`CORRECTED`: exactly one of numeric or text | Removes ambiguous results |
@@ -622,7 +640,7 @@ Surrogate keys are `BIGINT GENERATED ALWAYS AS IDENTITY`. Every column is `NOT N
 | `lab_result` | `result_unit` is set exactly when `value_numeric` is set | A number without a unit is unsafe |
 | `lab_result` | Numeric value and bounds are finite (no `NaN` or infinity) | Prevents meaningless comparisons |
 | `lab_result` | Reference bounds only with a numeric value; `reference_low <= reference_high` | Valid ranges |
-| `lab_result` | Flag only for `FINAL`/`CORRECTED`; `L`, `H`, `LL`, `HH` only with numeric values | No flag without evidence |
+| `lab_result` | Flag only for `FINAL`/`CORRECTED`; `L`, `H`, `LL`, `HH` only with numeric values; `A` only with textual values (`OQ-30`) | No flag without evidence |
 | `medication` | `dose_amount > 0` and finite | Valid orders |
 | `medication` | `end_date >= start_date` | Valid period |
 | `medication` | `COMPLETED` and `STOPPED` require `end_date` | Finished orders have an end |
@@ -637,7 +655,8 @@ An `ACTIVE` order may have a planned future `end_date`. A stored `ACTIVE` status
 | Admissions only on `INPATIENT` encounters | Constraint triggers | **Approved** (`OQ-5`) |
 | Admission times consistent with encounter times | Constraint triggers | **Approved** (`OQ-5`, `OQ-6`) |
 | Every `INPATIENT` encounter has an admission | Not enforced; "zero or one" is kept | **Approved** (`OQ-5`) |
-| `date_of_birth` not in the future | Trigger, because a `CHECK` should not depend on the current date | **Approved** (`OQ-23`) |
+| `date_of_birth` not in the future | Trigger, because a `CHECK` should not depend on the current date; "today" is the UTC date (`OQ-34`) | **Approved** (`OQ-23`) |
+| Admission rules hold under concurrent writes | Deferred triggers lock the encounter row and reject isolation other than `READ COMMITTED` (`OQ-31`) | **Approved** |
 | Clinical event times plausible for the encounter | Data-loading tests, not constraints, since legitimate exceptions exist | **Approved** |
 
 ### 6.4 Indexing strategy
@@ -1083,7 +1102,7 @@ Split out a separate service only for a concrete reason, such as independent sca
 
 ## 12. Open Questions and Pending Decisions
 
-Sections 12.1 and 12.2 record approved decisions. Items in sections 12.3 and 12.4 are **Pending**, and a recommendation there is not an approval.
+Sections 12.1 to 12.3 record approved decisions. Items in sections 12.4 and 12.5 are **Pending**, and a recommendation there is not an approval.
 
 ### 12.1 Approved schema decisions (2026-11-30)
 
@@ -1113,13 +1132,28 @@ Sections 12.1 and 12.2 record approved decisions. Items in sections 12.3 and 12.
 | OQ-25 | PostgreSQL major version | 18 | 19 | Version 19 matures or a 19 feature is needed |
 | OQ-24 | What runs in Docker | Database and test dependencies; application on the developer machine for now (section 2.3) | Everything in containers; local PostgreSQL | An application container is planned for later |
 
-### 12.3 Remaining setup choices
+### 12.3 Approved migration decisions (2026-11-30)
+
+| ID | Question | Approved decision |
+|---|---|---|
+| OQ-27 | `infinity` in dates and times | Rejected in all clinical date and time columns |
+| OQ-28 | Blank optional text | Rejected |
+| OQ-29 | Zero-length inpatient stay | Rejected: `ended_at > started_at` for `INPATIENT` |
+| OQ-30 | Flag `A` | Textual results only |
+| OQ-31 | Isolation for cross-table rules | `READ COMMITTED` only |
+| OQ-32 | How migrations run | Separate `migrate` profile, as the schema owner |
+| OQ-33 | MRN pattern | `^SYN-[0-9]{6}$` |
+| OQ-34 | Time zone for a future birth date | UTC |
+| OQ-35 | Loader `DELETE` and `TRUNCATE` | Not granted; decide at milestone 6 |
+| OQ-36 | Editing migrations | Allowed until shared (recreate the local volume); afterwards add new versions only |
+
+### 12.4 Remaining setup choices
 
 | ID | Question | Why it matters | Alternatives | Recommendation | Needed by |
 |---|---|---|---|---|---|
 | OQ-26 | Which JDBC library? | Shapes repository code | `JdbcClient`; Spring Data JDBC | `JdbcClient` | Milestone 5 |
 
-### 12.4 Needed before tools and security (milestones 7 to 10)
+### 12.5 Needed before tools and security (milestones 7 to 10)
 
 | ID | Question | Why it matters | Alternatives | Recommendation |
 |---|---|---|---|---|
@@ -1135,7 +1169,7 @@ Sections 12.1 and 12.2 record approved decisions. Items in sections 12.3 and 12.
 
 ## 13. Implementation Roadmap
 
-**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved; the examples have been checked by review only, not in a database. Milestone 3 completion criteria are met (section 2.4). Milestone 4 onward has not started.
+**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved; the examples have been checked by review only, not in a database. Milestone 3 is accepted (section 2.4). Milestone 4 is accepted (section 2.5). Milestone 5 onward has not started.
 
 > **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
 
@@ -1153,7 +1187,7 @@ Sections 12.1 and 12.2 record approved decisions. Items in sections 12.3 and 12.
 | 10 | **Security and authorization:** controlled access | Authentication, patient-level policy, audit log, safe errors | OAuth concepts, Spring Security, threat modelling | Authorization matrix passes; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 
-**Next step:** milestone 3 was accepted and the milestone 4 plan approved on 2026-11-30.
+**Next step:** plan milestone 5 (repositories and services). Implementation waits for your approval.
 
 ---
 

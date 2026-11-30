@@ -6,5 +6,8 @@ spring:
     import: "optional:file:.env[.properties]"
   datasource:
     url: jdbc:postgresql://localhost:${DB_PORT:5434}/${DB_NAME:healthdata}
-    username: ${DB_USER:healthdata}
-    password: ${DB_PASSWORD:}
+    # Read-only role. Migrations use another role, see application-migrate.yaml.
+    username: healthdata_app
+    password: ${DB_APP_PASSWORD:}
+  flyway:
+    enabled: false

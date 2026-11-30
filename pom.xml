@@ -15,7 +15,7 @@
     <artifactId>health-data-mcp</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <name>health-data-mcp</name>
-    <description>Read-only retrieval of synthetic healthcare data through MCP</description>
+    <description>Read-only retrieval of synthetic healthcare data through MCP.</description>
 
     <properties>
         <java.version>21</java.version>
@@ -26,6 +26,14 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>

@@ -1,0 +1,7 @@
+# Applies database migrations as the schema owner:
+#   ./mvnw spring-boot:run -Dspring-boot.run.profiles=migrate
+spring:
+  flyway:
+    enabled: true
+    user: healthdata_owner
+    password: ${DB_OWNER_PASSWORD:}
