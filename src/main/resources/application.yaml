@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: health-data-mcp
+  config:
+    # Reads the same .env file as Docker Compose when run from the project root.
+    import: "optional:file:.env[.properties]"
+  datasource:
+    url: jdbc:postgresql://localhost:${DB_PORT:5434}/${DB_NAME:healthdata}
+    username: ${DB_USER:healthdata}
+    password: ${DB_PASSWORD:}

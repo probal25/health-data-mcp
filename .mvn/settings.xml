@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Project-level settings: replaces ~/.m2/settings.xml so dependencies come from Maven Central. -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"/>

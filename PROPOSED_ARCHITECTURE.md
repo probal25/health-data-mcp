@@ -1,0 +1,1195 @@
+# Proposed Architecture: Health Data Retrieval System
+
+| | |
+|---|---|
+| **Document status** | Schema design and project setup approved on 2026-11-30; other areas awaiting review |
+| **Date** | 2026-11-30 |
+| **Stage** | Milestone 3 (project setup) completion criteria met on 2026-11-30. No tables or healthcare tools exist yet. |
+| **Data** | Synthetic only |
+
+## Status Legend
+
+| Label | Meaning |
+|---|---|
+| **Approved** | Stated by the project owner as a requirement or constraint, or accepted by the owner |
+| **Proposed** | A recommendation in this document that has not been confirmed |
+| **Pending** | An open decision, listed in [section 12](#12-open-questions-and-pending-decisions) as `OQ-n` |
+
+The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1) and the project setup decisions in section 12.2 were accepted on 2026-11-30. Anything else not marked **Approved** is not final.
+
+## Table of Contents
+
+1. [Project Context and Scope](#1-project-context-and-scope)
+2. [Technology Stack](#2-technology-stack)
+3. [System Architecture](#3-system-architecture)
+4. [Healthcare Domain Model](#4-healthcare-domain-model)
+5. [Design Review Changes](#5-design-review-changes)
+6. [Database Design](#6-database-design)
+7. [MCP Tool Catalogue](#7-mcp-tool-catalogue)
+8. [Security and Privacy](#8-security-and-privacy)
+9. [Testing Strategy](#9-testing-strategy)
+10. [Future Evolution](#10-future-evolution)
+11. [Architecture Decision Records](#11-architecture-decision-records)
+12. [Open Questions and Pending Decisions](#12-open-questions-and-pending-decisions)
+13. [Implementation Roadmap](#13-implementation-roadmap)
+14. [Glossary](#14-glossary)
+15. [References](#15-references)
+
+---
+
+## 1. Project Context and Scope
+
+The system lets AI assistants retrieve **synthetic** healthcare information through the Model Context Protocol (MCP).
+
+| Horizon | Capability |
+|---|---|
+| **Initial version** | A reliable healthcare data model and a read-only MCP server |
+| **Later** | Health analytics, multiple specialized agents, runtime LLM integration through Spring AI, REST APIs, secure access to healthcare information |
+
+**Out of scope for the initial version:** writing or changing clinical data through tools, real patient data, a user interface, calling an LLM from the server, clinical decision support, billing and FHIR conformance.
+
+**Not a medical or compliant system.** This design does not by itself satisfy HIPAA, GDPR or any other regulation.
+
+---
+
+## 2. Technology Stack
+
+### 2.1 Choices and status
+
+| Technology | Why it fits | Main trade-off | Status |
+|---|---|---|---|
+| **PostgreSQL** | Strong relational integrity, `CHECK`, partial indexes, exclusion constraints, mature tooling | A server to run; some features used here are PostgreSQL-specific | **Approved** |
+| **MCP** | A standard way for AI clients to discover and call tools | The protocol is still changing quickly | **Approved** |
+| **Java 21** | Long-term support release, records, pattern matching, virtual threads; matches the owner's experience | Java 25 is a newer LTS release (`OQ-12`) | **Approved** |
+| **Spring Boot** | Dependency injection, configuration, testing support, production features | Auto-configuration hides behaviour you should still understand | **Approved** |
+| **Spring AI** | Provides the MCP server integration now and LLM integration later | Fast-moving API; upgrade together with Spring Boot | **Approved** |
+| **Spring AI MCP Server** | Boot starters and annotations (such as `@McpTool`) handle protocol plumbing | Protocol details are abstracted away; transport security is not automatic | **Approved** |
+| **Flyway** | Versioned, reviewable SQL migrations; the schema stays reproducible | Applied migrations must not be edited | **Approved** |
+| **JDBC with explicit SQL** | Explicit queries and predictable loading, suited to read-only retrieval | More SQL and mapping written by hand than with JPA; library not yet chosen (`OQ-26`) | **Approved** |
+| **Maven (with Maven Wrapper)** | Widely used with Spring; the wrapper fixes the build tool version | Verbose configuration | **Approved** |
+| **Spring Security** | Standard authentication and authorization, including OAuth 2.1 style resource protection | Only protects HTTP transports, not local STDIO (section 8) | Proposed |
+| **JUnit 6 (Jupiter)** | Standard Java test framework; the version managed by Spring Boot 4.2 (approved in place of JUnit 5) | Examples written for older versions may need adjustment | **Approved** |
+| **Testcontainers** | Tests run against real PostgreSQL, so constraints behave as in production | Requires a container runtime; slower than in-memory tests | **Approved** |
+| **Docker Compose** | One command for a repeatable local database, with no local PostgreSQL install (`OQ-24`) | Local development only, not a deployment design | **Approved** |
+| **Claude Code** | A convenient first MCP client for development and manual testing | One client proves nothing about other clients | Proposed |
+
+### 2.2 Version notes (checked 2026-11-30)
+
+- Spring AI **2.1.0** was announced on 2026-11-20. It is built on Spring Boot **4.2**, and its announcement states support for the MCP **2026-07-28** protocol on MCP Java SDK 2.2.0.
+- The Spring AI MCP server starters are `spring-ai-starter-mcp-server` (STDIO), `spring-ai-starter-mcp-server-webmvc` and `spring-ai-starter-mcp-server-webflux`.
+- The Spring AI documentation says the starter does **not** authenticate HTTP transports or validate the `Origin` header by default.
+- Spring Boot **4.2.0** requires Java 17 or later (compatible up to 27) and Maven 3.6.3 or later. Java 21 is therefore compatible with Boot. The Spring AI 2.1 announcement states no separate Java requirement.
+- Claude Code documentation describes MCP 2026-07-28 support from version 2.1.274 under certain conditions, and otherwise depending on runtime settings. A real connection was tested at milestone 3 (section 2.4).
+- PostgreSQL 19.0 was released on 2026-11-19; 18 is at 18.7. **PostgreSQL 18 is approved** (`OQ-25`).
+
+**Development machine (checked 2026-11-30)**
+
+| Item | Finding | Action taken or needed at the time |
+|---|---|---|
+| JDK | 21.0.6 installed, but the shell and Maven use Java 8 | Select Java 21 for this project |
+| Maven | 3.8.8 | Meets the minimum; add the Maven Wrapper |
+| Docker | 28.1.1, daemon responding | None |
+| Claude Code | 2.1.332 | Run the connection trial |
+
+### 2.3 Local development with Docker (Approved)
+
+| Component | Where it runs |
+|---|---|
+| PostgreSQL | Docker Compose, with a named volume |
+| Test databases | Temporary containers started by Testcontainers |
+| MCP server application, JDK and build | The developer machine |
+| Database port | `localhost:5434`, because 5432 and 5433 were already in use |
+| Application container | A later milestone |
+
+Running the application directly keeps debugging and rebuilding simple, and avoids giving a build container access to the Docker socket. The volume is mounted at `/var/lib/postgresql`; PostgreSQL 18 stores data in `18/docker` below it, and data survived a container restart.
+
+### 2.4 Milestone 3 results (2026-11-30)
+
+| Check | Result |
+|---|---|
+| Build and test on Java 21.0.6 with Maven 3.9.16 (wrapper) | Passed: 1 test, against PostgreSQL 18 started by Testcontainers |
+| Application against the Compose database | Connected to PostgreSQL 18.7 |
+| Claude Code 2.1.332 with a temporary Spring AI 2.1.0 STDIO server | `server/discover`, `tools/list` and `tools/call` succeeded using MCP 2026-07-28 |
+
+The trial server was throwaway and is not part of the project. It does **not** decide the transport (`OQ-4`).
+
+Findings to apply at milestones 7 and 8:
+
+- A non-web STDIO server needs `spring.main.keep-alive=true`. Without it the trial process exited immediately after startup.
+- **Unresolved:** with keep-alive enabled, the trial server did not exit when its input closed, and one process was left running after Claude Code finished. Milestone 7 must add and test a clean shutdown. The process stopped normally on a termination signal.
+- The modern server advertised only `2026-07-28`, so clients limited to older revisions would need another configuration.
+- Tool annotations defaulted to `readOnlyHint: false` and `destructiveHint: true`. Read-only tools must set them explicitly.
+- Standard output must carry only protocol messages; the trial disabled console logging.
+
+---
+
+## 3. System Architecture
+
+**Status:** the layering principles are **Approved**. Protocol revision 2026-07-28 is **Approved**, subject to a connection test. The module layout (section 3.6) is **Approved**. Transport is Pending.
+
+### 3.1 Architecture diagram
+
+```mermaid
+flowchart TB
+    subgraph Host["AI Client / MCP Host (for example Claude Code)"]
+        LLM["LLM model"]
+        Client["MCP Client"]
+        LLM <--> Client
+    end
+
+    subgraph Server["Health Data MCP Server (one deployable application)"]
+        Transport["Transport and authentication<br/>STDIO or Streamable HTTP"]
+        Tools["MCP Tool Layer<br/>thin adapters"]
+        Services["Service Layer<br/>business rules and authorization"]
+        Repos["Repository Layer<br/>queries"]
+        Transport --> Tools --> Services --> Repos
+    end
+
+    DB[("PostgreSQL<br/>synthetic data")]
+
+    Client <-->|"MCP Protocol (JSON-RPC)"| Transport
+    Repos -->|"parameterized SQL"| DB
+
+    Future["Future REST API and agents"] -.-> Services
+```
+
+### 3.2 Component responsibilities
+
+| Component | Responsibility | Must not |
+|---|---|---|
+| **AI Client / MCP Host** | Runs the conversation, lets the model choose tools, asks the user for consent | Be trusted to enforce access rules |
+| **MCP Client** | Speaks the protocol to one MCP server | Contain healthcare logic |
+| **MCP Protocol** | Defines messages for discovery, invocation, results and errors | |
+| **Transport** | Carries messages; for HTTP, authenticates the caller | Make patient-level decisions |
+| **MCP Tool Layer** | Declares tool names, descriptions and input/output schemas; maps requests to service calls and results to responses | Query the database or hold business rules |
+| **Service Layer** | Business rules, patient access checks, bounded queries, result assembly | Depend on MCP types |
+| **Repository Layer** | Runs parameterized queries and maps rows | Make authorization or business decisions |
+| **PostgreSQL** | Stores data and enforces integrity | Be reachable directly by the AI client |
+
+### 3.3 How discovery and invocation work
+
+MCP messages are JSON-RPC. In revision **2026-07-28** the earlier `initialize` / `initialized` handshake and protocol-level sessions were removed. Each request carries the protocol version and client capabilities in its `_meta` field. A client may call `server/discover` to learn capabilities first. Older revisions use the handshake, so the revision you target matters (`OQ-10`).
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant H as MCP Host and Model
+    participant C as MCP Client
+    participant T as Tool Layer
+    participant S as Service Layer
+    participant R as Repository
+    participant D as PostgreSQL
+
+    H->>C: Which tools exist?
+    C->>T: tools/list
+    T-->>C: names, descriptions, input and output schemas
+    C-->>H: tool definitions added to model context
+
+    U->>H: "Show this patient's potassium results"
+    H->>C: Model selects get_lab_results with arguments
+    C->>T: tools/call (name, arguments)
+    T->>T: Validate argument shape
+    T->>S: Call service with plain domain values
+    S->>S: Authorize caller for this patient
+    S->>S: Apply business rules and limits
+    S->>R: Request data
+    R->>D: Parameterized SQL
+    D-->>R: Rows
+    R-->>S: Domain objects
+    S-->>T: Result
+    T-->>C: content, structuredContent, isError
+    C-->>H: Result added to model context
+    H-->>U: Natural-language answer
+```
+
+1. **Discovery:** the client calls `tools/list` (paginated with a cursor). The model sees each tool's description and schema, so descriptions are part of the interface and strongly affect tool choice.
+2. **Invocation:** the model proposes a call; the host may ask the user to confirm; the client sends `tools/call`.
+3. **Inside the server:** transport → tool adapter → service → repository → PostgreSQL.
+4. **Response:** the adapter returns text `content` and, when an output schema is declared, `structuredContent`.
+5. **Errors:** a malformed request or unknown tool is a **protocol error** (JSON-RPC `error`). A failure while running a tool, such as invalid business input, is a normal result with `isError: true`, which the model can read and correct.
+
+### 3.4 Where validation and authorization happen
+
+| Layer | Validation | Authentication and authorization |
+|---|---|---|
+| Transport | Message format, protocol version, `Origin` for HTTP | **Authentication**: who is calling |
+| Tool adapter | Required arguments, types, formats, lengths | Passes caller identity to the service |
+| Service | Business rules: date order, range size, result limits, patient existence | **Authorization**: may this caller see this patient? |
+| Repository | Parameter binding only | None |
+| Database | Integrity constraints | Least-privilege database role |
+
+Authorization belongs in the service layer so that REST APIs and agents cannot bypass it. Schema validation in the client is a convenience and is never trusted.
+
+### 3.5 Architectural principles (Approved)
+
+1. MCP tools are thin adapters.
+2. Healthcare business logic belongs in the service layer.
+3. Database access belongs in the repository layer.
+4. Domain logic is independent of MCP.
+5. Future REST APIs and AI agents reuse the same service layer.
+6. Start with a modular monolith, not microservices.
+
+### 3.6 Module layout (Approved)
+
+| Module | Contains | May depend on |
+|---|---|---|
+| `domain` | Healthcare concepts and rules | Nothing else in the application |
+| `application` (services) | Use cases, authorization, repository interfaces | `domain` |
+| `persistence` | Repository implementations, SQL | `application`, `domain` |
+| `mcp` | Tool adapters and response shapes | `application`, `domain` |
+
+These are packages under `ws.probal.healthdata` in one Maven module. An automated architecture test (for example with ArchUnit, a proposed addition) can stop MCP types leaking into `domain` or `application`.
+
+**Caution:** a layer that only forwards calls adds little. The service layer earns its place through authorization, limits and result assembly; avoid extra layers or mapping classes beyond that.
+
+---
+
+## 4. Healthcare Domain Model
+
+**Status:** the nine entities are **Approved** as the initial domain. Their attributes are **Approved** (2026-11-30). Full column definitions are in [section 6](#6-database-design).
+
+| Entity | Business responsibility | Important attributes | Keys | Relationships | Healthcare role |
+|---|---|---|---|---|---|
+| **Patient** | Identifies a person receiving care | MRN, name, birth date, sex at birth | PK `patient_id` | Has 0..N encounters | Anchor for all clinical data |
+| **Encounter** | Records one contact with the health system | Class, start, end, reason | PK `encounter_id`; FK `patient_id` | Belongs to one patient; has 0..1 admission and 0..N diagnoses, results, orders | Context in which care happens |
+| **Admission** | Records inpatient stay details | Type, source, ward, admitted and discharged times, disposition | PK `encounter_id`, also FK | Extends exactly one encounter | Inpatient management |
+| **DiagnosisCode** | Defines a coded condition | Code, description | PK `diagnosis_code` | Used by 0..N diagnoses | Standard vocabulary (ICD-10-CM) |
+| **Diagnosis** | Records that a condition was identified in an encounter | Role, recorded time | PK `diagnosis_id`; FKs `encounter_id`, `diagnosis_code` | One encounter, one code | Clinical finding |
+| **LabTest** | Defines a kind of test | LOINC code, name, default unit | PK `lab_test_id` | Has 0..N results | Standard test catalog |
+| **LabResult** | Records one measured or observed value | Status, value, unit, range, flag, times | PK `lab_result_id`; FKs `encounter_id`, `lab_test_id` | One encounter, one test | Objective evidence |
+| **Drug** | Defines a drug product that can be ordered | Generic name, strength, dosage form, RxNorm code | PK `drug_id` | Referenced by 0..N medications | Drug catalog |
+| **Medication** | Records an order or prescription | Dose, route, frequency, status, dates | PK `medication_id`; FKs `encounter_id`, `drug_id` | One encounter, one drug | Intended treatment |
+
+### 4.1 Key distinctions
+
+| Pair | Difference | Example |
+|---|---|---|
+| **Patient** vs **Encounter** | A patient is a person and persists; an encounter is a time-bound event involving that person | Asha is one patient with two outpatient encounters |
+| **Encounter** vs **Admission** | Every contact is an encounter; an admission holds the extra facts of an inpatient stay | An outpatient review has no admission |
+| **DiagnosisCode** vs **Diagnosis** | The code is a reusable definition; the diagnosis is a statement about one patient's encounter | `I10` is defined once and recorded many times |
+| **LabTest** vs **LabResult** | The test says what can be measured; the result says what was found, when | "Potassium" vs "3.1 mmol/L on 28 November" |
+| **Drug** vs **Medication** | The drug is a catalog product; the medication is an order of that product for a patient | "Metformin 500 mg tablet" vs "500 mg twice daily, ordered 11 May" |
+
+---
+
+## 5. Design Review Changes
+
+This section explains what changed and why. The resulting schema is in section 6.
+
+### 5.1 Encounter and Admission
+
+| Change | Status |
+|---|---|
+| Remove `encounter_class` from `admission`; keep it in `encounter` | **Approved** |
+| Keep one encounter to zero or one admission | **Approved** |
+| Add `admitted_at` and `discharged_at` | **Approved** |
+| Enforce cross-table rules with constraint triggers; admission stays optional (`OQ-5`) | **Approved** |
+
+**Why Admission is separate.** Ward, admission source and disposition apply only to inpatient stays. Storing them on `encounter` would leave them empty for most rows and need many conditional rules. A separate table makes those columns mandatory where they apply and leaves room to grow. The cost is one join and some rules that now span two tables.
+
+#### Challenge: removing the column removes a guarantee
+
+The earlier design copied `encounter_class` into `admission` and tied both copies together with a composite foreign key, so the copies could not drift. Its purpose was to let the database reject an admission on an outpatient encounter. Without it, a plain foreign key on `encounter_id` accepts **any** encounter. The rule must be replaced.
+
+| Option | Strength | Weakness |
+|---|---|---|
+| **Constraint triggers on both tables** (Approved) | Enforced for every writer, with no redundant column | Procedural code; must lock the related row to be safe under concurrency |
+| Service-layer check only | Simple | Bypassed by data loaders and manual SQL; the initial system is read-only, so writes would not even pass through services |
+| Restore composite foreign key | Declarative and concurrency-safe | Reintroduces the column the review removed |
+
+A trigger is needed on `encounter` too, otherwise someone could later change an admitted encounter's class to `OUTPATIENT`.
+
+#### Challenge: two sets of timestamps
+
+Admission timestamps are only useful if they mean something different from encounter timestamps, or are provably consistent.
+
+| Column | Approved meaning |
+|---|---|
+| `encounter.started_at` | The patient arrived, including any emergency department time |
+| `admission.admitted_at` | The patient was formally admitted as an inpatient |
+| `admission.discharged_at` | The inpatient stay ended |
+| `encounter.ended_at` | The whole contact ended |
+
+| Rule | Enforced by |
+|---|---|
+| `discharged_at >= admitted_at` | `CHECK` |
+| `discharged_at` and `discharge_disposition` are both set or both empty | `CHECK` |
+| `admitted_at >= started_at` | Trigger (spans tables) |
+| `discharged_at` equals `ended_at`, or both are empty | Trigger (spans tables) |
+
+The last rule means one fact is stored twice. That is a deliberate, controlled duplication to satisfy the requirement for a discharge timestamp (approved, `OQ-6`).
+
+#### Emergency visit that becomes an inpatient admission
+
+**Option A: one encounter (Approved for version 1)**
+
+| Table | Values |
+|---|---|
+| `encounter` | `INPATIENT`, started 14:10 (arrival), not ended |
+| `admission` | `EMERGENCY` type, source `EMERGENCY_DEPT`, admitted 17:30 |
+
+**Option B: two linked encounters**
+
+An `EMERGENCY` encounter (14:10 to 17:30) and an `INPATIENT` encounter (17:30 onward) that references it through a new `parent_encounter_id` column.
+
+| Aspect | One encounter | Linked encounters |
+|---|---|---|
+| Complexity | Lowest | Self-referencing key and chain rules |
+| Emergency history | Class is overwritten; origin survives only in `admission_source` | Fully preserved |
+| Clinical data attribution | Cannot tell emergency from ward data except by time | Clear |
+| Counting emergency visits | Needs `admission_source` | Direct |
+| Overlap rule | Inpatient period includes emergency time | Inpatient period is exact |
+
+One encounter is approved (`OQ-7`). Revisit linked encounters if emergency-department analytics or separate emergency documentation become requirements.
+
+### 5.2 Drug and Medication
+
+| Change | Status |
+|---|---|
+| Generic name alone does not identify a drug | **Approved** |
+| `medication` is an order or prescription, not proof of intake | **Approved** |
+| `drug` represents a product defined by name, strength and dosage form (`OQ-8`) | **Approved** |
+
+**Drug concept vs drug product**
+
+| Level | Meaning | Example | RxNorm term type |
+|---|---|---|---|
+| Ingredient concept | The active substance | Metformin | `IN` |
+| Clinical drug | Ingredient, strength and dose form | Metformin 500 mg oral tablet | `SCD` |
+| Branded drug | A clinical drug under a brand | A branded version of the above | `SBD` |
+
+- One `drug` row is at **clinical drug** level.
+- Uniqueness is (`generic_name`, `strength`, `dosage_form`), compared case-insensitively.
+- `rxnorm_code` is optional and unique when present. No codes are invented here; load real ones from the official RxNorm source if needed.
+- `strength` is text so that combination products can be expressed. It cannot be used for dose arithmetic.
+- Brands, ingredient tables and combination ingredients are not modelled. "Everyone on metformin" therefore matches on name, which is acceptable for version 1 only.
+- `strength` is what one unit of product contains. `medication.dose_amount` is how much was ordered per dose.
+
+**Order vs administration.** An order says what a clinician intended. It does not show that a nurse gave it or that the patient took it. `ACTIVE` means "recorded as active". A future table could record each administration:
+
+| Future `medication_administration` | Notes |
+|---|---|
+| `administration_id` | PK |
+| `medication_id` | FK to the order |
+| `administered_at` | Clinical event time |
+| `status` | `GIVEN`, `REFUSED`, `HELD`, `MISSED` |
+| `dose_amount`, `dose_unit` | What was actually given |
+
+### 5.3 Lab results
+
+| Change | Status |
+|---|---|
+| Support numeric and textual values | **Approved** |
+| Add `result_unit` to `lab_result` | **Approved** |
+| Store the abnormal flag as reported (`OQ-9`) | **Approved** |
+
+**Statuses**
+
+| Status | Meaning | Value | `resulted_at` |
+|---|---|---|---|
+| `PENDING` | Collected, awaiting result | None | Empty |
+| `FINAL` | Verified result | Exactly one | Required |
+| `CORRECTED` | A final result that was amended | Exactly one | Required |
+| `CANCELLED` | Will not be reported | None | Empty |
+
+`PRELIMINARY` results and tests ordered but not yet collected are not represented; adding them is deferred (`OQ-14`).
+
+**Unit.** `lab_test.default_unit` is a catalog default. `lab_result.result_unit` records the unit actually reported, so changing the catalog or adding another laboratory cannot silently reinterpret old numbers. It is required for numeric values and empty for textual ones. Dimensionless values use `1`. Results in different units must not be compared without conversion.
+
+**Reference ranges** are stored on the result because they can vary by laboratory, method, age and sex, and change over time. Either bound may be empty (one-sided range), but when both exist, low cannot exceed high.
+
+**Abnormal flags**
+
+| Approach | Strength | Weakness |
+|---|---|---|
+| **Store as reported** (Approved) | Preserves what the laboratory stated; supports critical and textual abnormalities | Can disagree with value and range |
+| Calculate on read | Always consistent with stored numbers | Cannot derive critical limits or textual abnormality; may contradict the source report |
+
+Approved values: `N` normal, `L` low, `H` high, `LL` critically low, `HH` critically high, `A` abnormal (non-numeric). These replace the earlier single `CRITICAL` value, which lost direction. An **empty flag means "not assessed"**, never "normal". Disagreements between flag and range should be reported by data-loading tests.
+
+**Time.** `collected_at` is when the specimen was taken and `resulted_at` when the result was reported. Clinical trends use `collected_at`. `resulted_at` cannot be earlier than `collected_at`. For a `CORRECTED` result, `resulted_at` is the time of the latest report, and the previous value is not kept.
+
+### 5.4 Data integrity
+
+The full constraint list is in [section 6.3](#63-constraints). Two PostgreSQL behaviours shape it:
+
+- **A `CHECK` constraint passes when its expression is `NULL`.** `reference_low <= reference_high` allows an empty bound, which is intended. Where emptiness must be rejected, the rule uses `NOT NULL`, `IS NULL` or `num_nonnulls`.
+- **`numeric` accepts `NaN` and infinity**, and `NaN` compares greater than every number, so `dose_amount > 0` alone would accept it.
+
+`CHECK` constraints also cannot reliably look at other rows or tables, which is why some rules need triggers or exclusion constraints.
+
+**Safe deletion.** Every foreign key uses `ON DELETE RESTRICT`, so deleting a patient with encounters fails instead of erasing history. This does **not** stop deletion of rows with no children, so the MCP server's database role also gets no `DELETE`, `UPDATE` or `INSERT` on clinical tables. Retiring or correcting records later should use status values, not deletion.
+
+### 5.5 Auditability
+
+**Approved:** all nine tables get `created_at` and `updated_at` (`TIMESTAMPTZ`, `NOT NULL`, default `now()`). A trigger maintains `updated_at`, since a column default applies only on insert.
+
+| Kind | Question answered | Examples |
+|---|---|---|
+| **Clinical event time** | When did it happen to the patient? | `started_at`, `collected_at`, `recorded_at`, `ordered_at` |
+| **Record timestamp** | When did our database change? | `created_at`, `updated_at` |
+
+A result collected on Monday may be loaded on Friday. Clinical questions must never use record timestamps.
+
+Record timestamps help with troubleshooting, incremental loading and change detection. They do **not** show who changed a row, what the old value was, or who read it.
+
+**Future access log (`OQ-3`):** deferred by approval until before any multi-user use. The intended design is an append-only record of caller, tool, patient, time, outcome and request identifier, without clinical values. The application may insert into it but not change or delete entries.
+
+### 5.6 Indexing
+
+The approved indexes are in [section 6.4](#64-indexing-strategy). Compared with the earlier proposal, `diagnosis (diagnosis_code)`, `medication (drug_id)` and `lab_result (lab_test_id, collected_at)` are now **deferred**: no initial tool searches across patients.
+
+---
+
+## 6. Database Design
+
+**Status:** **Approved** on 2026-11-30. Example data is illustrative.
+
+### 6.1 Entity relationship diagram
+
+```mermaid
+erDiagram
+    PATIENT ||--o{ ENCOUNTER : has
+    ENCOUNTER ||--o| ADMISSION : "may include"
+    ENCOUNTER ||--o{ DIAGNOSIS : records
+    ENCOUNTER ||--o{ LAB_RESULT : produces
+    ENCOUNTER ||--o{ MEDICATION : "orders in"
+    DIAGNOSIS_CODE ||--o{ DIAGNOSIS : classifies
+    LAB_TEST ||--o{ LAB_RESULT : defines
+    DRUG ||--o{ MEDICATION : "is ordered as"
+
+    PATIENT {
+        bigint patient_id PK
+        text mrn UK
+        text given_name
+        text family_name
+        date date_of_birth
+        text sex_at_birth
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    ENCOUNTER {
+        bigint encounter_id PK
+        bigint patient_id FK
+        text encounter_class
+        timestamptz started_at
+        timestamptz ended_at
+        text reason
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    ADMISSION {
+        bigint encounter_id PK, FK
+        text admission_type
+        text admission_source
+        text ward
+        timestamptz admitted_at
+        timestamptz discharged_at
+        text discharge_disposition
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    DIAGNOSIS_CODE {
+        text diagnosis_code PK
+        text description
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    DIAGNOSIS {
+        bigint diagnosis_id PK
+        bigint encounter_id FK "unique with diagnosis_code"
+        text diagnosis_code FK
+        text diagnosis_role
+        timestamptz recorded_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    LAB_TEST {
+        bigint lab_test_id PK
+        text loinc_code UK
+        text test_name
+        text default_unit
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    LAB_RESULT {
+        bigint lab_result_id PK
+        bigint encounter_id FK
+        bigint lab_test_id FK
+        text status
+        numeric value_numeric
+        text value_text
+        text result_unit
+        numeric reference_low
+        numeric reference_high
+        text abnormal_flag
+        timestamptz collected_at
+        timestamptz resulted_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    DRUG {
+        bigint drug_id PK
+        text generic_name "unique with strength and form"
+        text strength
+        text dosage_form
+        text rxnorm_code UK
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    MEDICATION {
+        bigint medication_id PK
+        bigint encounter_id FK
+        bigint drug_id FK
+        numeric dose_amount
+        text dose_unit
+        text route
+        text frequency
+        text status
+        timestamptz ordered_at
+        date start_date
+        date end_date
+        timestamptz created_at
+        timestamptz updated_at
+    }
+```
+
+Mermaid cannot express composite uniqueness, optional columns or partial indexes. The tables below are authoritative.
+
+### 6.2 Columns
+
+Surrogate keys are `BIGINT GENERATED ALWAYS AS IDENTITY`. Every column is `NOT NULL` unless listed as optional. All tables include `created_at` and `updated_at`.
+
+| Table | Required columns | Optional columns |
+|---|---|---|
+| `patient` | `patient_id`, `mrn`, `given_name`, `family_name`, `date_of_birth`, `sex_at_birth` | None |
+| `encounter` | `encounter_id`, `patient_id`, `encounter_class`, `started_at` | `ended_at`, `reason` |
+| `admission` | `encounter_id`, `admission_type`, `admission_source`, `ward`, `admitted_at` | `discharged_at`, `discharge_disposition` |
+| `diagnosis_code` | `diagnosis_code`, `description` | None |
+| `diagnosis` | `diagnosis_id`, `encounter_id`, `diagnosis_code`, `diagnosis_role`, `recorded_at` | None |
+| `lab_test` | `lab_test_id`, `loinc_code`, `test_name` | `default_unit` |
+| `lab_result` | `lab_result_id`, `encounter_id`, `lab_test_id`, `status`, `collected_at` | `value_numeric`, `value_text`, `result_unit`, `reference_low`, `reference_high`, `abnormal_flag`, `resulted_at` |
+| `drug` | `drug_id`, `generic_name`, `strength`, `dosage_form` | `rxnorm_code` |
+| `medication` | `medication_id`, `encounter_id`, `drug_id`, `dose_amount`, `dose_unit`, `route`, `frequency`, `status`, `ordered_at`, `start_date` | `end_date` |
+
+`medication.ordered_at` is an additional approved column: without it there is no record of when the order was placed, only the intended start date.
+
+**Allowed values** (`text` with `CHECK`, which is easier to change than a PostgreSQL `ENUM`):
+
+| Column | Values |
+|---|---|
+| `patient.sex_at_birth` | `FEMALE`, `MALE`, `UNKNOWN` |
+| `encounter.encounter_class` | `OUTPATIENT`, `EMERGENCY`, `INPATIENT` |
+| `admission.admission_type` | `ELECTIVE`, `URGENT`, `EMERGENCY` |
+| `admission.admission_source` | `HOME`, `EMERGENCY_DEPT`, `TRANSFER` |
+| `admission.discharge_disposition` | `HOME`, `TRANSFER`, `REHAB`, `DECEASED` |
+| `diagnosis.diagnosis_role` | `PRIMARY`, `SECONDARY` |
+| `lab_result.status` | `PENDING`, `FINAL`, `CORRECTED`, `CANCELLED` |
+| `lab_result.abnormal_flag` | `N`, `L`, `H`, `LL`, `HH`, `A` |
+| `medication.status` | `ACTIVE`, `COMPLETED`, `STOPPED` |
+
+`dose_unit`, `route` and `frequency` are free text in this design and should be controlled by the data generator.
+
+### 6.3 Constraints
+
+#### Keys and references
+
+| Table | Primary key | Foreign keys (all `ON DELETE RESTRICT`) | Unique |
+|---|---|---|---|
+| `patient` | `patient_id` | None | `mrn` |
+| `encounter` | `encounter_id` | `patient_id` | None |
+| `admission` | `encounter_id` | `encounter_id` | Through the primary key (gives 0..1) |
+| `diagnosis_code` | `diagnosis_code` | None | Through the primary key |
+| `diagnosis` | `diagnosis_id` | `encounter_id`, `diagnosis_code` | (`encounter_id`, `diagnosis_code`); one `PRIMARY` per encounter (partial unique index) |
+| `lab_test` | `lab_test_id` | None | `loinc_code` |
+| `lab_result` | `lab_result_id` | `encounter_id`, `lab_test_id` | None (repeat tests are legitimate) |
+| `drug` | `drug_id` | None | Lower-cased (`generic_name`, `strength`, `dosage_form`); `rxnorm_code` |
+| `medication` | `medication_id` | `encounter_id`, `drug_id` | None (repeat orders are legitimate) |
+
+#### Row rules (`CHECK`)
+
+| Table | Rule | Why |
+|---|---|---|
+| `patient` | `mrn` matches the synthetic `SYN-` format; `date_of_birth` not before 1900-01-01 | Marks data as synthetic; catches bad dates |
+| All | Required text is not blank | An empty string is not a value |
+| All status columns | Value is in the allowed list | Stops typos becoming categories |
+| `encounter` | `ended_at >= started_at` | No negative durations |
+| `admission` | `discharged_at >= admitted_at` | No discharge before admission |
+| `admission` | `discharged_at` and `discharge_disposition` set together | No half-completed discharge |
+| `lab_result` | `PENDING`/`CANCELLED`: no value. `FINAL`/`CORRECTED`: exactly one of numeric or text | Removes ambiguous results |
+| `lab_result` | `resulted_at` is set only and always for `FINAL`/`CORRECTED` | Status and time agree |
+| `lab_result` | `resulted_at >= collected_at` | Possible timeline |
+| `lab_result` | `result_unit` is set exactly when `value_numeric` is set | A number without a unit is unsafe |
+| `lab_result` | Numeric value and bounds are finite (no `NaN` or infinity) | Prevents meaningless comparisons |
+| `lab_result` | Reference bounds only with a numeric value; `reference_low <= reference_high` | Valid ranges |
+| `lab_result` | Flag only for `FINAL`/`CORRECTED`; `L`, `H`, `LL`, `HH` only with numeric values | No flag without evidence |
+| `medication` | `dose_amount > 0` and finite | Valid orders |
+| `medication` | `end_date >= start_date` | Valid period |
+| `medication` | `COMPLETED` and `STOPPED` require `end_date` | Finished orders have an end |
+
+An `ACTIVE` order may have a planned future `end_date`. A stored `ACTIVE` status can become stale after that date, so the data loader must keep it consistent.
+
+#### Rules across rows or tables
+
+| Rule | Mechanism | Status |
+|---|---|---|
+| A patient's inpatient encounters do not overlap | Exclusion constraint on (`patient_id`, time range) for `INPATIENT`, using the `btree_gist` extension. Back-to-back stays are allowed; an open stay blocks later ones | **Approved** |
+| Admissions only on `INPATIENT` encounters | Constraint triggers | **Approved** (`OQ-5`) |
+| Admission times consistent with encounter times | Constraint triggers | **Approved** (`OQ-5`, `OQ-6`) |
+| Every `INPATIENT` encounter has an admission | Not enforced; "zero or one" is kept | **Approved** (`OQ-5`) |
+| `date_of_birth` not in the future | Trigger, because a `CHECK` should not depend on the current date | **Approved** (`OQ-23`) |
+| Clinical event times plausible for the encounter | Data-loading tests, not constraints, since legitimate exceptions exist | **Approved** |
+
+### 6.4 Indexing strategy
+
+PostgreSQL creates indexes for primary keys, unique constraints and exclusion constraints. It does **not** automatically index foreign key columns.
+
+| Index | Query supported | Why useful | Cost |
+|---|---|---|---|
+| `patient (mrn)`, from unique constraint | Find a patient by MRN | Exact single-row lookup | Required for integrity anyway |
+| `encounter (patient_id, started_at DESC)` | Patient timeline and date-range filtering | Finds one patient's encounters already ordered | Maintained on every encounter insert; moderate storage |
+| `diagnosis (encounter_id, diagnosis_code)`, from unique constraint | Diagnoses for an encounter | Leading column serves the join, so no second index is needed | Required for integrity anyway |
+| `diagnosis (encounter_id)` where role is `PRIMARY`, unique | Enforces one primary diagnosis | Integrity, not speed | Small, covers primary rows only |
+| `lab_result (encounter_id, collected_at DESC)` | Results for encounters, by collection time | Serves the join and per-encounter ordering | Likely the highest-volume table, so the most write and storage cost |
+| `medication (encounter_id)` | Orders for a patient's encounters | Serves the join | Small write cost |
+| `drug` and `lab_test` unique indexes | Catalog lookup and integrity | Come with the constraints | Negligible; rarely written |
+
+**Clinical date queries.** Patient-scoped queries start at `encounter (patient_id, ...)`. Results across several encounters still need a final sort by date, which is cheap for one patient. A date filter on lab collection time should filter `lab_result.collected_at`, not only the encounter start.
+
+**Deferred until a query needs them**
+
+| Index | Add when |
+|---|---|
+| `patient (lower(family_name), date_of_birth)` | A patient search tool is approved (`OQ-1`) |
+| `diagnosis (diagnosis_code)`, `medication (drug_id)` | Cross-patient queries exist |
+| `lab_result (lab_test_id, collected_at)` | Cross-patient analytics exist |
+| Indexes on `admitted_at` | Hospital-wide admission queries exist |
+
+On a small synthetic dataset PostgreSQL will often prefer a sequential scan. Confirm benefit with `EXPLAIN ANALYZE` on larger generated data.
+
+### 6.5 Normalization, ownership and integrity
+
+- **Third normal form:** facts about codes, tests and drugs live once in reference tables.
+- **Not duplication:** `result_unit` and reference ranges are historical facts about one result.
+- **Controlled duplication:** `discharged_at` and `encounter.ended_at` (section 5.1).
+- **Ownership:** a patient owns encounters; an encounter owns its admission and clinical rows; reference tables are shared and owned by no patient. Clinical tables have no `patient_id`, so ownership cannot be contradictory.
+- **Referential integrity:** declared foreign keys with restricted deletion.
+- **Database roles (Approved):** a migration role owns the schema, a loader role writes synthetic data, and the application role only reads.
+
+### 6.6 Design trade-offs
+
+| Choice | Benefit | Cost |
+|---|---|---|
+| Patient derived through encounter | One source of truth | Extra join; every patient access check depends on it |
+| Clinical rows require an encounter | Simple | No outside results or home medications (`OQ-2`) |
+| Sequential numeric keys | Compact and readable | Guessable; authorization must carry the protection |
+| Diagnosis per encounter | Keeps history | Chronic conditions repeat; no problem list or resolution status |
+| Overwrite corrected results | Simple | No correction history |
+| Editable reference descriptions | One place to fix | An edit changes how past records read; no code versioning |
+| Single ward per admission | Simple | No transfer history |
+| ICD-10-CM only | Natural key stays simple | Another code system would require a wider key (`OQ-15`) |
+
+### 6.7 Synthetic examples
+
+All people and events are invented. Identifiers are illustrative; times are UTC; audit columns are omitted.
+
+**`patient`**
+
+| patient_id | mrn | given_name | family_name | date_of_birth | sex_at_birth |
+|---|---|---|---|---|---|
+| 1 | SYN-000001 | Asha | Testpatient | 1968-03-14 | FEMALE |
+| 2 | SYN-000002 | Ravi | Sampleson | 1951-09-02 | MALE |
+
+**`encounter`**
+
+| encounter_id | patient_id | class | started_at | ended_at | reason |
+|---|---|---|---|---|---|
+| 100 | 1 | OUTPATIENT | 2026-05-11 09:00 | 2026-05-11 09:30 | Diabetes review |
+| 101 | 1 | OUTPATIENT | 2026-10-12 09:00 | 2026-10-12 09:25 | Follow-up |
+| 102 | 2 | INPATIENT | 2026-11-28 14:10 | empty | Fever and cough |
+
+**`admission`**
+
+| encounter_id | type | source | ward | admitted_at | discharged_at | disposition |
+|---|---|---|---|---|---|---|
+| 102 | EMERGENCY | EMERGENCY_DEPT | Medical Ward A | 2026-11-28 17:30 | empty | empty |
+
+**`diagnosis_code`**
+
+| diagnosis_code | description |
+|---|---|
+| E11.9 | Type 2 diabetes mellitus without complications |
+| I10 | Essential (primary) hypertension |
+| J18.9 | Pneumonia, unspecified organism |
+| E87.6 | Hypokalemia |
+
+**`diagnosis`**
+
+| diagnosis_id | encounter_id | code | role | recorded_at |
+|---|---|---|---|---|
+| 1 | 100 | E11.9 | PRIMARY | 2026-05-11 09:20 |
+| 2 | 101 | E11.9 | PRIMARY | 2026-10-12 09:15 |
+| 3 | 101 | I10 | SECONDARY | 2026-10-12 09:15 |
+| 4 | 102 | J18.9 | PRIMARY | 2026-11-28 17:30 |
+| 5 | 102 | E87.6 | SECONDARY | 2026-11-28 17:30 |
+
+**`lab_test`**
+
+| lab_test_id | loinc_code | test_name | default_unit |
+|---|---|---|---|
+| 1 | 4548-4 | Hemoglobin A1c | % |
+| 2 | 6690-2 | White blood cell count | 10*3/uL |
+| 3 | 2823-3 | Potassium, serum or plasma | mmol/L |
+| 4 | 5804-0 | Protein, urine test strip | mg/dL |
+
+**`lab_result`** (reference ranges are illustrative)
+
+| id | encounter | test | status | numeric | text | unit | low | high | flag | collected_at | resulted_at |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 100 | 1 | FINAL | 8.4 | | % | 4.0 | 5.6 | H | 05-11 09:15 | 05-11 13:00 |
+| 2 | 101 | 1 | FINAL | 7.8 | | % | 4.0 | 5.6 | H | 10-12 09:10 | 10-12 12:40 |
+| 3 | 101 | 4 | FINAL | | Negative | | | | N | 10-12 09:10 | 10-12 10:05 |
+| 4 | 102 | 2 | FINAL | 15.2 | | 10*3/uL | 4.0 | 11.0 | H | 11-28 14:40 | 11-28 15:20 |
+| 5 | 102 | 3 | FINAL | 3.1 | | mmol/L | 3.5 | 5.1 | L | 11-28 14:40 | 11-28 15:25 |
+| 6 | 102 | 3 | PENDING | | | | | | | 11-30 06:00 | |
+
+**`drug`**
+
+| drug_id | generic_name | strength | dosage_form | rxnorm_code |
+|---|---|---|---|---|
+| 1 | Metformin | 500 mg | Oral tablet | empty |
+| 2 | Lisinopril | 10 mg | Oral tablet | empty |
+| 3 | Ceftriaxone | 1 g | Powder for injection | empty |
+| 4 | Potassium chloride | 20 mEq | Extended-release oral tablet | empty |
+
+**`medication`**
+
+| id | encounter | drug | dose | route | frequency | status | ordered_at | start | end |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 100 | 1 | 500 mg | ORAL | BID | ACTIVE | 05-11 09:25 | 2026-05-11 | empty |
+| 2 | 101 | 2 | 10 mg | ORAL | DAILY | ACTIVE | 10-12 09:20 | 2026-10-12 | empty |
+| 3 | 102 | 3 | 1 g | IV | DAILY | ACTIVE | 11-28 17:45 | 2026-11-28 | empty |
+| 4 | 102 | 4 | 20 mEq | ORAL | BID | COMPLETED | 11-28 17:45 | 2026-11-28 | 2026-11-29 |
+
+---
+
+## 7. MCP Tool Catalogue
+
+**Status:** all five tools are Proposed. None is implemented. Service names are conceptual.
+
+> **Gap to resolve first (`OQ-1`):** every tool needs a `patientId`, but no tool finds one. A user who knows only a name or MRN cannot start. A narrowly limited `search_patients` tool is recommended.
+
+### 7.1 Rules for all tools (Proposed)
+
+- Read-only. No general "run SQL" tool.
+- Authorize the caller for the patient before reading clinical data.
+- Bound every list with a maximum size, and say when results are truncated.
+- Return codes with descriptions, values with units, status and clinical timestamps with time zone.
+- Distinguish "no records" from an error. For "does not exist" and "not allowed", return the same message.
+- Rate limit calls and sanitize output. The MCP specification requires servers to validate inputs, control access, rate limit and sanitize outputs.
+
+`patientId` is proposed as the internal numeric identifier (`OQ-13`).
+
+### 7.2 `get_patient_summary(patientId)`
+
+| Aspect | Proposal |
+|---|---|
+| Purpose | A quick, consolidated picture of one patient |
+| Inputs | `patientId` (required) |
+| Output | Demographics with calculated age; current admission if any; recent encounters, diagnoses, lab results and active medication orders, each with a fixed limit and a "more available" indicator |
+| Service | Patient summary service, which composes the other services |
+| Entities | All nine |
+| Validation and authorization | Positive identifier; one patient check covering every section; no free-form options |
+| Risk | The largest disclosure per call. Keep it small and do not add generated clinical interpretation |
+
+### 7.3 `get_admission_history(patientId, dateRange)`
+
+| Aspect | Proposal |
+|---|---|
+| Purpose | List a patient's inpatient stays |
+| Inputs | `patientId` (required); `dateRange` as optional `fromDate` and `toDate` (`OQ-16`) |
+| Output | Admissions newest first: encounter identifier, type, source, ward, admitted and discharged times, disposition, whether ongoing |
+| Service | Admission service |
+| Entities | `patient`, `encounter`, `admission` |
+| Validation and authorization | Valid ISO dates, `fromDate <= toDate`; patient access check |
+| Semantics | Include stays that **overlap** the range, including ongoing ones; dates are interpreted in UTC unless decided otherwise |
+
+### 7.4 `get_diagnosis_history(patientId)`
+
+| Aspect | Proposal |
+|---|---|
+| Purpose | Show conditions recorded over time |
+| Inputs | `patientId` (required) |
+| Output | Diagnoses newest first: code, description, role, recorded time, encounter class and date |
+| Service | Diagnosis service |
+| Entities | `patient`, `encounter`, `diagnosis`, `diagnosis_code` |
+| Validation and authorization | Patient access check; result limit. Diagnoses can be highly sensitive, so finer-grained rules may be needed later |
+| Caution | This is history, not a list of current conditions |
+
+### 7.5 `get_lab_results(patientId, testType)`
+
+| Aspect | Proposal |
+|---|---|
+| Purpose | Show results, optionally for one test, to support trends |
+| Inputs | `patientId` (required); `testType` optional, proposed as a LOINC code (`OQ-17`) |
+| Output | Results newest first by collection time: test, status, value, unit, reference range, flag, collected and resulted times |
+| Service | Lab result service |
+| Entities | `patient`, `encounter`, `lab_result`, `lab_test` |
+| Validation and authorization | LOINC format; an unknown code is reported distinctly from "no results"; patient access check; result limit |
+| Caution | Label pending and cancelled results clearly; an empty flag is not "normal" |
+
+Conceptual output:
+
+```json
+{
+  "patientId": 1,
+  "test": { "loincCode": "4548-4", "name": "Hemoglobin A1c" },
+  "results": [
+    {
+      "status": "FINAL",
+      "value": 7.8,
+      "unit": "%",
+      "referenceRange": { "low": 4.0, "high": 5.6 },
+      "abnormalFlag": "H",
+      "collectedAt": "2026-10-12T09:10:00Z",
+      "resultedAt": "2026-10-12T12:40:00Z"
+    },
+    {
+      "status": "FINAL",
+      "value": 8.4,
+      "unit": "%",
+      "referenceRange": { "low": 4.0, "high": 5.6 },
+      "abnormalFlag": "H",
+      "collectedAt": "2026-05-11T09:15:00Z",
+      "resultedAt": "2026-05-11T13:00:00Z"
+    }
+  ],
+  "truncated": false
+}
+```
+
+### 7.6 `get_medication_history(patientId)`
+
+| Aspect | Proposal |
+|---|---|
+| Purpose | Show medication **orders** over time |
+| Inputs | `patientId` (required) |
+| Output | Orders newest first: drug name, strength, form, dose, route, frequency, status, ordered time, start and end dates |
+| Service | Medication service |
+| Entities | `patient`, `encounter`, `medication`, `drug` |
+| Validation and authorization | Patient access check; result limit |
+| Caution | The tool description and output must state that orders do not show the medication was given or taken |
+
+---
+
+## 8. Security and Privacy
+
+### 8.1 Initial approach
+
+| Topic | Approach | Status |
+|---|---|---|
+| Data | Synthetic only, `SYN-` identifiers, obviously fake names | **Approved** |
+| Access mode | Read-only retrieval | **Approved** |
+| Database privilege | Application role limited to reading clinical tables | **Approved** |
+| Minimization | No national identifiers, addresses, phone numbers, email or clinical notes | **Approved** |
+| Authentication | Depends on transport, below | Pending (`OQ-4`) |
+| Authorization | One service-layer check: may this caller read this patient? | Proposed |
+| Input validation | Strict types, formats and limits; parameterized queries | Proposed |
+| Errors | Generic messages with a correlation identifier; no SQL, stack traces or hints about other patients | Proposed |
+| Logging | No clinical values, names or secrets in application logs | Proposed |
+| Secrets | Supplied through the environment, never committed | Proposed |
+| Audit log | Record of patient data access, built before any multi-user use | **Approved** as deferred (`OQ-3`) |
+
+### 8.2 Transport determines what security is possible
+
+| | STDIO (local process) | Streamable HTTP (network) |
+|---|---|---|
+| Caller identity | The operating system user who starts the process; credentials come from the environment | Per request, for example OAuth 2.1 access tokens |
+| MCP authorization specification | Not intended for STDIO | Applies |
+| Spring Security | Does not authenticate STDIO calls | Protects the endpoint, once configured |
+| Patient-level control | Only what is configured for the whole process | Per caller |
+| Extra duties | Write logs to standard error or a file, never standard output | Validate `Origin`, bind locally during development, use TLS beyond localhost |
+
+**Challenge:** adding Spring Security does not by itself provide patient-level access control. It identifies callers on HTTP. The rule "caller X may read patient Y" is application logic that needs a defined model (`OQ-18`).
+
+**Proposed path:** use STDIO locally with synthetic data, put an access-policy interface in the service layer from the start (initially "local developer may read all synthetic patients"), then add Streamable HTTP with real authentication in milestone 10. The server must not be exposed on a network before then.
+
+### 8.3 AI-specific risks
+
+| Risk | Mitigation |
+|---|---|
+| The model requests a patient the user should not see | Server-side authorization; never rely on model instructions |
+| Prompt injection through stored text such as `encounter.reason` | Treat returned text as data, limit its length, keep tools read-only |
+| Bulk extraction through many calls | Limits, rate limiting, access logging |
+| Data leaves the system | Tool results reach the model provider; acceptable only for synthetic data without legal and contractual review |
+| Wrong clinical conclusions | Return explicit status, units and caveats; do not present output as medical advice |
+
+### 8.4 Evolution toward enterprise security
+
+1. External identity provider with OAuth 2.1 / OpenID Connect.
+2. Roles combined with care-relationship rules.
+3. PostgreSQL row-level security as a second line of defence.
+4. Tamper-evident audit storage, retention rules and access reviews.
+5. Encryption in transit and at rest, and managed secrets.
+6. Consent management and special handling of sensitive categories.
+7. De-identification for analytics.
+8. Threat modelling and regulatory assessment **before** any real data.
+
+---
+
+## 9. Testing Strategy
+
+**Status:** Proposed. Tests are written within each milestone.
+
+| Category | What it validates | Approach |
+|---|---|---|
+| Unit | Domain rules such as age calculation, date-range logic and limits | JUnit 6, no framework or database |
+| Repository integration | Queries, mappings, migrations and that each constraint rejects invalid data | Testcontainers with real PostgreSQL |
+| Service layer | Use-case behaviour, result assembly, ordering, truncation, empty results | Unit tests with substitutes, plus integration tests for key paths |
+| MCP tool | Argument mapping, output schema, error mapping; adapters stay thin | Call adapters directly with the service substituted |
+| Protocol compatibility | `tools/list` and `tools/call` over the real transport with the chosen revision; clean STDIO output | Official SDK client in tests; MCP Inspector and Claude Code manually |
+| Authorization | Allowed and denied patients, missing identity, indistinguishable denial and not-found, all tools covered | Matrix of caller, tool and patient |
+| Validation | Missing, malformed, oversized and reversed inputs; injection strings treated as literals | Parameterized tests |
+| Error handling | Correct protocol vs tool errors; no sensitive details leaked | Inspect actual responses and logs |
+| Database failure | Unavailable database, timeouts, exhausted connections, recovery | Stop or delay the test container |
+
+Also proposed: check that migrations build an empty database, that synthetic data passes cross-table rules, and that module dependency rules hold.
+
+Automated tests cannot fully verify that a model chooses the right tool or reads results correctly. Keep a small set of example questions with expected tool calls and review them when descriptions change.
+
+---
+
+## 10. Future Evolution
+
+| Capability | How the design supports it | What must be added | Main caution |
+|---|---|---|---|
+| REST APIs | Controllers call the same services | API contracts and HTTP security | Do not duplicate authorization in controllers |
+| Runtime LLM integration | Spring AI calls services as tools | Model provider configuration, prompt handling, cost and safety controls | The server then sends data outward itself |
+| Multiple specialized agents | Agents share services, with separate permissions | Orchestration and per-agent identity | One agent with good tools is usually enough at first |
+| Health analytics | Normalized data and standard codes | Cross-patient queries, deferred indexes, de-identification, perhaps a read replica | Keep analytics from slowing retrieval |
+| Medication administration | New table referencing `medication` | Statuses, actor and time | Never infer administration from orders |
+| More domains | New modules around `patient` and `encounter` | Allergies, vital signs, procedures, providers, facilities | Deferred from version 1 (`OQ-19`); add on demonstrated need |
+| External systems | Adapters beside the persistence layer | FHIR or HL7 mapping, identifier matching, code translation | Patient matching and data quality are hard problems |
+
+**Initially the server calls no LLM.** The model lives in the MCP host, and Spring AI is used only for MCP support.
+
+Split out a separate service only for a concrete reason, such as independent scaling, a distinct security boundary or separate team ownership.
+
+---
+
+## 11. Architecture Decision Records
+
+### ADR-01: Use MCP (Approved)
+
+- **Context:** AI assistants need healthcare data.
+- **Problem:** Custom integrations must be rebuilt for each AI client.
+- **Decision:** Expose retrieval through an MCP server.
+- **Alternatives:** REST with per-client adapters; direct database access; provider-specific function calling.
+- **Reasoning:** MCP standardizes discovery and invocation while the server keeps control of data access.
+- **Trade-offs:** A young, changing protocol; revision 2026-07-28 altered core behaviour.
+- **Consequences:** Pin a protocol revision, test compatibility and keep MCP code isolated.
+
+### ADR-02: MCP tools are thin adapters (Approved)
+
+- **Context:** Tools are one of several future entry points.
+- **Problem:** Logic inside tools is locked to MCP.
+- **Decision:** Tools only validate shape, call a service and format results.
+- **Alternatives:** Logic in tools; tools querying repositories directly.
+- **Reasoning:** Reuse, simpler tests, and protocol changes stay local.
+- **Trade-offs:** Extra mapping code.
+- **Consequences:** Direct repository access from tools is prohibited and should be tested.
+
+### ADR-03: Business logic lives in the service layer (Approved)
+
+- **Context:** MCP, REST and agents will need identical rules.
+- **Problem:** Duplicated rules drift, and authorization gaps appear.
+- **Decision:** Services own rules, authorization and result assembly.
+- **Alternatives:** Logic in controllers or tools; logic mostly in database procedures.
+- **Reasoning:** One enforced path for every caller.
+- **Trade-offs:** Some services will initially be thin. Integrity rules still belong in the database.
+- **Consequences:** Services must not depend on MCP types.
+
+### ADR-04: Encounter and Admission are separate (Approved)
+
+- **Context:** Only some encounters are inpatient stays.
+- **Problem:** Inpatient fields would be empty for most encounters.
+- **Decision:** `admission` extends `encounter`, zero or one, sharing the key.
+- **Alternatives:** One wide table; multiple admissions per encounter.
+- **Reasoning:** Clear responsibility and mandatory fields where they apply.
+- **Trade-offs:** Joins and cross-table rules; some timestamp duplication.
+- **Consequences:** Constraint triggers enforce the cross-table rules (`OQ-5`, `OQ-6`).
+
+### ADR-05: Medication orders differ from administration (Approved)
+
+- **Context:** The model records prescribing.
+- **Problem:** Treating an order as intake produces false clinical statements.
+- **Decision:** `medication` means order only. Administration is a future, separate concept.
+- **Alternatives:** A "taken" flag on the order; building administration now.
+- **Reasoning:** One order can have many administrations with different outcomes.
+- **Trade-offs:** Cannot answer what a patient actually received.
+- **Consequences:** Tool wording must say so.
+
+### ADR-06: Separate reference tables from transactional records (Approved)
+
+- **Context:** Codes, tests and drugs repeat across patients.
+- **Problem:** Repeated descriptions become inconsistent.
+- **Decision:** `diagnosis_code`, `lab_test` and `drug` are reference tables.
+- **Alternatives:** Text on each row; external terminology service.
+- **Reasoning:** Normalization, consistency and standard vocabularies.
+- **Trade-offs:** Joins, catalog loading and no version history.
+- **Consequences:** Reference data loads before clinical data (approved, `OQ-20`).
+
+### ADR-07: Use PostgreSQL (Approved)
+
+- **Context:** Data is highly relational and integrity matters.
+- **Problem:** Invalid clinical data must be rejected reliably.
+- **Decision:** PostgreSQL.
+- **Alternatives:** MySQL; a document database; an embedded database.
+- **Reasoning:** Constraints, partial indexes, exclusion constraints and later row-level security.
+- **Trade-offs:** Operational overhead and some product-specific features.
+- **Consequences:** Test against real PostgreSQL.
+
+### ADR-08: Start with a modular monolith (Approved)
+
+- **Context:** A new project with one developer and one data model.
+- **Problem:** Distribution adds failure modes before it adds value.
+- **Decision:** One deployable application with strict module boundaries.
+- **Alternatives:** Microservices per entity; an unstructured monolith.
+- **Reasoning:** Simple deployment and transactions, with a path to split later.
+- **Trade-offs:** Modules scale together and boundaries need discipline.
+- **Consequences:** Check dependencies automatically.
+
+### ADR-09: The initial system is read-only (Approved)
+
+- **Context:** Callers are AI models that can err or be manipulated.
+- **Problem:** A wrong write could corrupt clinical records.
+- **Decision:** No tool changes data, enforced also by database privileges.
+- **Alternatives:** Writes with human approval; unrestricted writes.
+- **Reasoning:** Greatly limits the damage of mistakes and injection.
+- **Trade-offs:** No workflow actions. Disclosure risk remains.
+- **Consequences:** Data enters only through a separate loader. A future access log is the exception to read-only privileges.
+
+### ADR-10: Use synthetic patient data (Approved)
+
+- **Context:** A learning project that sends results to an AI provider.
+- **Problem:** Real data would create legal, ethical and security obligations.
+- **Decision:** Synthetic data only.
+- **Alternatives:** De-identified real data; real data with controls.
+- **Reasoning:** Removes real-patient harm while allowing realistic design.
+- **Trade-offs:** Synthetic data is cleaner and simpler than reality.
+- **Consequences:** Deliberately include awkward cases, and never treat success on synthetic data as production readiness.
+
+---
+
+## 12. Open Questions and Pending Decisions
+
+Sections 12.1 and 12.2 record approved decisions. Items in sections 12.3 and 12.4 are **Pending**, and a recommendation there is not an approval.
+
+### 12.1 Approved schema decisions (2026-11-30)
+
+| ID | Question | Approved decision | Alternatives not chosen | Revisit if |
+|---|---|---|---|---|
+| OQ-2 | Must every diagnosis, result and order belong to an encounter? | Yes, required | Optional, with direct `patient_id` | Outside results or home medications are needed |
+| OQ-3 | When is the access audit log designed? | Later, before any multi-user use | Now | A second user or network access is planned |
+| OQ-5 | How are admission rules enforced? | Constraint triggers; admission stays optional | Service checks; composite key; mandatory admission | Triggers prove hard to maintain |
+| OQ-6 | Admission and encounter times | Meanings in section 5.1; discharge equals encounter end | Encounter may end later; drop one column | A contact can continue after inpatient discharge |
+| OQ-7 | Emergency-to-inpatient representation | One encounter | Linked encounters | Emergency analytics are needed |
+| OQ-8 | Level of a `drug` row | Clinical drug: name, strength, dosage form | Ingredient; separate ingredient and product tables | Brands or combination ingredients matter |
+| OQ-9 | Abnormal flag | Stored as reported | Calculated; both | Flags must be derived internally |
+| OQ-14 | Extra lab or medication statuses | Deferred | Add now | A use case needs them |
+| OQ-15 | Diagnosis code system | ICD-10-CM only | Multiple, with composite key | Another system is introduced |
+| OQ-19 | Allergies and vital signs | Deferred from version 1 | Include now | A tool needs them |
+| OQ-20 | Reference tables | Keep all three | Inline text | Unlikely |
+
+### 12.2 Approved project setup decisions (2026-11-30)
+
+| ID | Question | Approved decision | Alternatives not chosen | Condition or revisit if |
+|---|---|---|---|---|
+| OQ-10 | MCP revision and Spring versions | MCP 2026-07-28, Spring AI 2.1, Spring Boot 4.2 | Earlier revision | Revisit if the Claude Code connection test fails |
+| OQ-11 | Persistence approach | JDBC-based, with explicit SQL for read queries | JPA | Complex write models appear |
+| OQ-12 | Java and PostgreSQL versions | Java 21; a currently supported PostgreSQL release | Java 25 | Java 21 proves incompatible; major version 18 (`OQ-25`) |
+| OQ-21 | Build tool | Maven, with the Maven Wrapper | Gradle | Unlikely |
+| OQ-23 | Rejecting a future `date_of_birth` | Trigger | Load-time validation only | Unlikely |
+| OQ-25 | PostgreSQL major version | 18 | 19 | Version 19 matures or a 19 feature is needed |
+| OQ-24 | What runs in Docker | Database and test dependencies; application on the developer machine for now (section 2.3) | Everything in containers; local PostgreSQL | An application container is planned for later |
+
+### 12.3 Remaining setup choices
+
+| ID | Question | Why it matters | Alternatives | Recommendation | Needed by |
+|---|---|---|---|---|---|
+| OQ-26 | Which JDBC library? | Shapes repository code | `JdbcClient`; Spring Data JDBC | `JdbcClient` | Milestone 5 |
+
+### 12.4 Needed before tools and security (milestones 7 to 10)
+
+| ID | Question | Why it matters | Alternatives | Recommendation |
+|---|---|---|---|---|
+| OQ-1 | How does a user find a `patientId`? | Tools are unusable without it | Search tool; user supplies ID; lookup by MRN only | Limited search by MRN, or family name plus birth date |
+| OQ-4 | Which transport and authentication? | Determines security possibilities | STDIO; Streamable HTTP; STDIO then HTTP | STDIO, then HTTP at milestone 10 |
+| OQ-13 | What identifies a patient in tool calls? | Usability and enumeration risk | Internal number; MRN; opaque public ID | Internal number plus authorization |
+| OQ-16 | Shape and time zone of `dateRange`? | Correct results at boundaries | Two dates; one string; UTC or local | `fromDate`, `toDate`, UTC |
+| OQ-17 | What is `testType`? | Names are ambiguous | LOINC; name; internal ID; category | LOINC code, with a way to list available tests |
+| OQ-18 | What is the authorization model? | Defines patient-level control | All-access developer; assigned patients; roles and care relationships | Assigned patients first |
+| OQ-22 | What are the result limits? | Disclosure and context size | Fixed; caller-adjustable within a cap; paging | Default 20, maximum 100 |
+
+---
+
+## 13. Implementation Roadmap
+
+**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved; the examples have been checked by review only, not in a database. Milestone 3 completion criteria are met (section 2.4). Milestone 4 onward has not started.
+
+> **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
+
+| # | Milestone: objective | Deliverable | What you should learn | Done when |
+|---|---|---|---|---|
+| 1 | **Finalize domain model:** agree meanings and scope | Approved entities, relationships and terms | Healthcare concepts and why distinctions matter | Section 12.1 questions on meaning and scope are decided |
+| 2 | **Finalize PostgreSQL schema:** agree tables and rules | Approved schema, constraints and indexes | Normalization, constraints, `NULL` logic, exclusion constraints, index design | Section 12.1 decisions approved and examples satisfy every rule |
+| 3 | **Set up Spring Boot project:** a runnable skeleton | Maven build with wrapper, module layout, Docker Compose database, application running on the developer machine | Auto-configuration, dependency management, module boundaries | Application starts on Java 21 and connects; a first test passes; Claude Code protocol trial recorded |
+| 4 | **Database migrations:** reproducible schema | Flyway migrations and database roles | Versioned schema change, least privilege | An empty database migrates cleanly and constraint tests pass |
+| 5 | **Repositories and services:** retrieval logic | Queries, services, access-policy interface | Layering, joins, query plans, transactions | All five use cases pass integration tests without MCP |
+| 6 | **Synthetic data:** realistic and safe | Repeatable data generator or seed set | Data modelling from the data side, edge cases | Loads cleanly, covers pending, ongoing, empty and boundary cases, contains no real data |
+| 7 | **MCP server:** a working protocol endpoint | Server on the chosen transport with a trivial health-check tool | MCP messages, transports, discovery, errors | A test client lists and calls the tool; `OQ-4` decided |
+| 8 | **Expose initial tools:** useful retrieval | Approved tools with schemas and descriptions | Tool design, schemas, model-facing descriptions | Protocol and tool tests pass; limits and errors verified |
+| 9 | **Connect Claude Code:** end-to-end use | Documented local configuration and example questions | How a host selects and calls tools | Example questions produce correct calls and answers |
+| 10 | **Security and authorization:** controlled access | Authentication, patient-level policy, audit log, safe errors | OAuth concepts, Spring Security, threat modelling | Authorization matrix passes; unauthorized access is refused and logged |
+| 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
+
+**Next step:** milestone 3 was accepted and the milestone 4 plan approved on 2026-11-30.
+
+---
+
+## 14. Glossary
+
+| Term | Meaning |
+|---|---|
+| MCP | Model Context Protocol, a standard for connecting AI applications to tools and data |
+| MCP host / client / server | The AI application / its connector to one server / the program offering tools |
+| Tool | A named operation with an input schema that a model can request |
+| STDIO / Streamable HTTP | Local process input and output / HTTP-based transport |
+| JSON-RPC | The message format MCP uses |
+| MRN | Medical record number |
+| ICD-10-CM | A diagnosis classification |
+| LOINC | Codes identifying laboratory tests and observations |
+| RxNorm | Standard names and identifiers for medications |
+| FHIR / HL7 | Healthcare data exchange standards |
+| PK / FK | Primary key / foreign key |
+| Surrogate / natural key | A generated identifier / an identifier with domain meaning |
+| ADR | Architecture decision record |
+| Prompt injection | Text that tries to make a model follow unintended instructions |
+
+---
+
+## 15. References
+
+Protocol and version statements were checked on 2026-11-30. Healthcare codes in the examples come from design knowledge and should be validated against official code sets before loading.
+
+- [MCP specification 2026-07-28: overview](https://modelcontextprotocol.io/specification/2026-07-28/basic)
+- [MCP specification 2026-07-28: tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)
+- [MCP specification 2026-07-28: Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)
+- [MCP authorization](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/authorization/index.mdx)
+- [The 2026-07-28 specification announcement](https://blog.modelcontextprotocol.io/posts/2026-07-28/)
+- [Spring AI MCP server starter reference](https://docs.spring.io/spring-ai/reference/api/mcp/mcp-server-boot-starter-docs.html)
+- [Spring AI 2.1.0 announcement](https://spring.io/blog/2026/11/20/spring-ai-2-1-0-GA-available-now/)
+- [Spring Boot system requirements](https://docs.spring.io/spring-boot/system-requirements.html)
+- [Spring AI modern MCP server reference](https://docs.spring.io/spring-ai/reference/api/mcp/mcp-modern-server-boot-starter-docs.html)
+- [PostgreSQL versioning policy](https://www.postgresql.org/support/versioning/)
+- [Claude Code MCP documentation](https://code.claude.com/docs/en/mcp)

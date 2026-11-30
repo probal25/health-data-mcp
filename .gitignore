@@ -1,0 +1,7 @@
+target/
+.env
+.idea/
+*.iml
+.DS_Store
+# Local IDE MCP server settings
+.mcp.json

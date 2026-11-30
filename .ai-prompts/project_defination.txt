@@ -1,0 +1,49 @@
+We are starting Step 2 of our Health Data MCP Server project.
+
+Act as a senior healthcare software architect.
+
+I want to design the healthcare domain and database before writing any code.
+
+Business requirements:
+
+Build a Health Data Retrieval System that allows AI assistants to retrieve synthetic healthcare information through MCP tools.
+
+Initial entities:
+- Patient
+- Encounter
+- Admission
+- Diagnosis
+- LabResult
+- Medication
+
+Your tasks:
+
+1. Explain the responsibility of each entity.
+2. Identify the relationships between entities.
+3. Propose a normalized PostgreSQL database schema.
+4. Identify primary keys and foreign keys.
+5. Explain important database constraints.
+6. Recommend indexes and explain why they are needed.
+7. Provide an ER diagram using Mermaid.
+8. Give realistic synthetic example records.
+9. Explain how this database design will support future MCP tools.
+
+Important constraints:
+
+- Use PostgreSQL.
+- Follow good relational database design principles.
+- Use synthetic patient data only.
+- Consider healthcare data privacy.
+- Avoid unnecessary complexity.
+- Explain architectural decisions and trade-offs.
+
+Learning instructions:
+
+I am learning AI engineering and healthcare system architecture.
+
+Do not write Java code.
+Do not create files.
+Do not execute commands.
+Do not move to implementation.
+
+First explain the design and wait for my approval.

@@ -1,0 +1,36 @@
+# AI Task Tracking
+
+Handoff notes so a new AI session can continue this project.
+
+## Start a new session with this prompt
+
+> Read `.ai-task/README.md`, `.ai-task/progress.md` and `.ai-task/next-plan.md`, then plan milestone 4 and wait for my approval.
+
+## Read in this order
+
+| File | Contents |
+|---|---|
+| `README.md` | How to work on this project (this file) |
+| `progress.md` | What is done, current state, decisions and findings |
+| `next-plan.md` | Summary of the next milestone (not yet approved) |
+| `../PROPOSED_ARCHITECTURE.md` | **Source of truth** for design and approval status |
+| `../.ai-prompts/project_defination.txt` | The original Step 2 prompt |
+
+If these notes disagree with the architecture document or the code, trust the document and the code, then fix the notes.
+
+## Project in one line
+
+A learning project: a read-only MCP server that retrieves **synthetic** healthcare data (Java 21, Spring Boot 4.2, PostgreSQL 18).
+
+## How the owner wants to work
+
+- The owner is a Java/Spring Boot backend developer learning AI engineering, MCP and healthcare architecture.
+- Act as a technical mentor: explain reasoning and trade-offs, challenge weak decisions, avoid unnecessary complexity.
+- Show a plan and wait for approval before creating or changing project files for a new milestone.
+- Never mark anything **Approved** without the owner's confirmation. Record unclear decisions as **Pending**.
+- Commit or push only when asked.
+- Synthetic data only.
+
+## Keep these notes current
+
+At the end of each milestone, or before switching sessions, update `progress.md` and replace `next-plan.md`.
