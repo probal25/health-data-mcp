@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Document status** | Schema design, project setup, migration and retrieval decisions approved on 2026-11-30; other areas awaiting review |
+| **Document status** | Schema design, project setup, migration, retrieval and synthetic data decisions approved on 2026-11-30; other areas awaiting review |
 | **Date** | 2026-11-30 |
-| **Stage** | Milestone 5 (repositories and services) implemented and accepted on 2026-11-30. No MCP tools exist yet. |
+| **Stage** | Milestone 6 (synthetic data) implemented on 2026-11-30 and awaiting review; milestones 3 to 5 accepted. No MCP tools exist yet. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -15,7 +15,7 @@
 | **Proposed** | A recommendation in this document that has not been confirmed |
 | **Pending** | An open decision, listed in [section 12](#12-open-questions-and-pending-decisions) as `OQ-n` |
 
-The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2, the migration decisions in section 12.3 and the retrieval decisions in section 12.4 were accepted on 2026-11-30. Anything else not marked **Approved** is not final.
+The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2, the migration decisions in section 12.3, the retrieval decisions in section 12.4 and the synthetic data decisions in section 12.5 were accepted on 2026-11-30. Anything else not marked **Approved** is not final.
 
 ## Table of Contents
 
@@ -159,6 +159,33 @@ Limitations:
 - Records beyond 100 cannot be retrieved.
 - Free text such as `encounter.reason` is returned unshortened; limit it at milestone 8.
 
+### 2.7 Milestone 6 results (2026-11-30)
+
+| Check | Result |
+|---|---|
+| `./mvnw clean verify` on Java 21 | Passed: 347 tests against PostgreSQL 18 started by Testcontainers |
+| Temporary Compose database, small dataset | 50 patients, 242 encounters, 79 admissions, 398 lab results; loaded in under 1 s |
+| Temporary Compose database, large dataset | 2,000 patients, 23,678 encounters, 10,643 admissions, 43,842 lab results; loaded in 7 s |
+| Second load into a filled database | Refused with an error; the application exited with code 1 |
+| Rules of sections 5.3, 6.3 and 9 | 14 checks pass on both sizes, and each detects a planted row |
+| ICD-10-CM codes | Codes and descriptions checked against the CMS 2027 code description file; those of section 6.7 were correct |
+| LOINC codes | Found in the LOINC search of the US National Library of Medicine; `loinc.org` refused automated requests |
+
+How the dataset works:
+
+- **Scenario patients** (`SYN-000001` to `SYN-000015`) are hand-written and have fixed histories. The first two are the examples of section 6.7.
+- **Background patients** start at `SYN-000101`. Each depends only on the seed, the "as of" date, its number and its history density. The small dataset is the beginning of the large one, whose additional patients have denser histories.
+- No clinical event is after noon UTC on the "as of" date (default 2026-11-30; it may be moved forward, up to today). Moving it changes background patients and the planned end of active orders, not scenario history.
+- The load is one `READ COMMITTED` transaction into an empty database. The database assigns all IDs.
+
+Limitations:
+
+- Active orders with a planned end become stale after it. Reload with a later "as of" date.
+- Numeric IDs are repeatable only on a fresh database, because a rolled-back load still uses sequence values.
+- Reference ranges, critical limits and doses are illustrative. No RxNorm codes are stored.
+- No admission source describes a birth in hospital, so the newborn has only an outpatient check.
+- Generated histories are simpler and more regular than real ones.
+
 ---
 
 ## 3. System Architecture
@@ -275,16 +302,18 @@ Authorization belongs in the service layer so that REST APIs and agents cannot b
 | `application` (services) | Use cases, authorization, repository interfaces | `domain` |
 | `persistence` | Repository implementations, SQL | `application`, `domain` |
 | `mcp` | Tool adapters and response shapes | `application`, `domain` |
+| `loader` | Synthetic dataset and the code that writes it; active only in the `load` profile | `domain` |
 
-These are packages under `ws.probal.healthdata` in one Maven module. An ArchUnit test stops MCP types leaking into `domain` or `application`.
+These are packages under `ws.probal.healthdata` in one Maven module. An ArchUnit test stops MCP types leaking into `domain` or `application`. `loader` was added at milestone 6 (`OQ-38`); nothing may depend on it.
 
-**Sub-packages** (**Approved** on 2026-11-30). The four modules and their direction of dependency are unchanged. [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) describes each file.
+**Sub-packages** (**Approved** on 2026-11-30; those of `loader` with the milestone 6 plan). [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) describes each file.
 
 | Module | Sub-packages | Grouped by |
 |---|---|---|
 | `domain` | `patient`, `encounter`, `diagnosis`, `lab`, `medication`, `query` | Healthcare subject; `query` holds request values |
 | `application` | `service`, `access`, `repository`, `result`, `config` | Role |
 | `persistence` | `repository`, `health` | Role |
+| `loader` | `catalog`, `model`, `scenario`, `generator`, `writer`, `run` | Step of a load |
 
 Additional rules, also tested: `persistence` uses only `application.repository` from the application; `application.access` does not depend on `application.service`; `mcp` may not use repositories, so it cannot skip the access check.
 
@@ -1133,7 +1162,7 @@ Split out a separate service only for a concrete reason, such as independent sca
 
 ## 12. Open Questions and Pending Decisions
 
-Sections 12.1 to 12.4 record approved decisions. Items in section 12.5 are **Pending**, and a recommendation there is not an approval.
+Sections 12.1 to 12.5 record approved decisions. Items in section 12.6 are **Pending**, and a recommendation there is not an approval.
 
 ### 12.1 Approved schema decisions (2026-11-30)
 
@@ -1175,7 +1204,7 @@ Sections 12.1 to 12.4 record approved decisions. Items in section 12.5 are **Pen
 | OQ-32 | How migrations run | Separate `migrate` profile, as the schema owner |
 | OQ-33 | MRN pattern | `^SYN-[0-9]{6}$` |
 | OQ-34 | Time zone for a future birth date | UTC |
-| OQ-35 | Loader `DELETE` and `TRUNCATE` | Not granted; decide at milestone 6 |
+| OQ-35 | Loader `DELETE` and `TRUNCATE` | Not granted; settled at milestone 6 (section 12.5) |
 | OQ-36 | Editing migrations | Allowed until shared (recreate the local volume); afterwards add new versions only |
 
 ### 12.4 Approved retrieval decisions (milestone 5, 2026-11-30)
@@ -1197,7 +1226,20 @@ Approved with the milestone 5 plan:
 - Truncated lists are flagged; there is no paging.
 - Lab results have no date filter.
 
-### 12.5 Needed before tools and security (milestones 7 to 10)
+### 12.5 Approved synthetic data decisions (milestone 6, 2026-11-30)
+
+| ID | Question | Approved decision | Alternatives not chosen | Revisit if |
+|---|---|---|---|---|
+| OQ-35 | How is data reloaded? | Recreate the local database volume; the loader gets no `DELETE` or `TRUNCATE` | Grant `TRUNCATE` | Recreating becomes too disruptive |
+| OQ-37 | How is data produced? | Hand-written scenarios plus a seeded generator | SQL seed only; generator only | Realism matters more than control |
+| OQ-38 | Where does the loader live? | `loader` package, run by a `load` profile | Test sources | The shipped server must not contain write code |
+| OQ-39 | How are dates chosen? | A fixed, configurable "as of" date | Relative to today | Data must always look current |
+| OQ-40 | Dataset sizes | Small: 50 patients. Large: 2,000, about 10,000 admissions | Other counts | Query plan work needs more rows |
+| OQ-41 | RxNorm codes | Left empty | Real codes from RxNav | A tool needs them |
+| OQ-42 | Instruction-like free text | One harmless example in a scenario patient | Only in tool tests | It disturbs normal use |
+| OQ-43 | When do rule checks run? | In tests only | Also before the loader commits | Data can come from outside the loader |
+
+### 12.6 Needed before tools and security (milestones 7 to 10)
 
 | ID | Question | Why it matters | Alternatives | Recommendation |
 |---|---|---|---|---|
@@ -1208,7 +1250,7 @@ Approved with the milestone 5 plan:
 
 ## 13. Implementation Roadmap
 
-**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3, 4 and 5 are accepted (sections 2.4 to 2.6). Milestone 6 onward has not started.
+**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3, 4 and 5 are accepted (sections 2.4 to 2.6). Milestone 6 is implemented and awaits review (section 2.7). Milestone 7 onward has not started.
 
 > **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
 
@@ -1226,7 +1268,7 @@ Approved with the milestone 5 plan:
 | 10 | **Security and authorization:** controlled access | Authentication, patient-level policy, audit log, safe errors | OAuth concepts, Spring Security, threat modelling | Authorization matrix passes; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 
-**Next step:** plan milestone 6 (synthetic data). Implementation waits for your approval.
+**Next step:** review milestone 6, then plan milestone 7 (MCP server). Implementation waits for your approval.
 
 ---
 
@@ -1253,7 +1295,11 @@ Approved with the milestone 5 plan:
 
 ## 15. References
 
-Protocol and version statements were checked on 2026-11-30. Healthcare codes in the examples come from design knowledge and should be validated against official code sets before loading.
+Protocol and version statements were checked on 2026-11-30. Healthcare codes were checked on 2026-11-30 (section 2.7).
+
+- [CMS 2027 ICD-10-CM code descriptions](https://www.cms.gov/files/zip/2027-code-descriptions-tabular-order.zip)
+- [NLM Clinical Tables LOINC search](https://clinicaltables.nlm.nih.gov/apidoc/loinc/v3/doc.html)
+- [LOINC licence](http://loinc.org/license) (notice in [README.md](README.md#code-sets))
 
 - [MCP specification 2026-07-28: overview](https://modelcontextprotocol.io/specification/2026-07-28/basic)
 - [MCP specification 2026-07-28: tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)

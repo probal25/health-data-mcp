@@ -19,6 +19,7 @@ class ArchitectureTests {
     private static final String APPLICATION = "ws.probal.healthdata.application..";
     private static final String PERSISTENCE = "ws.probal.healthdata.persistence..";
     private static final String MCP = "ws.probal.healthdata.mcp..";
+    private static final String LOADER = "ws.probal.healthdata.loader..";
     private static final String ACCESS = "ws.probal.healthdata.application.access..";
     private static final String SERVICE = "ws.probal.healthdata.application.service..";
     private static final String REPOSITORY = "ws.probal.healthdata.application.repository..";
@@ -31,7 +32,8 @@ class ArchitectureTests {
     @Test
     void applicationClassesAreExamined() {
         assertThat(CLASSES).extracting(javaClass -> javaClass.getSimpleName())
-                .contains("Patient", "PatientAccess", "JdbcPatientRepository");
+                .contains("Patient", "PatientAccess", "JdbcPatientRepository",
+                        "SyntheticDataWriter");
     }
 
     @Test
@@ -94,6 +96,32 @@ class ArchitectureTests {
         noClasses().that().resideInAPackage(MCP)
                 .should().dependOnClassesThat().resideInAPackage(REPOSITORY)
                 .allowEmptyShould(true)
+                .check(CLASSES);
+    }
+
+    /** Keeps the code that writes data out of the reach of the read-only application. */
+    @Test
+    void nothingDependsOnTheLoader() {
+        noClasses().that().resideOutsideOfPackage(LOADER)
+                .should().dependOnClassesThat().resideInAPackage(LOADER)
+                .check(CLASSES);
+    }
+
+    @Test
+    void loaderUsesOnlyTheDomainOfTheApplication() {
+        noClasses().that().resideInAPackage(LOADER)
+                .should().dependOnClassesThat().resideInAnyPackage(APPLICATION, PERSISTENCE, MCP)
+                .check(CLASSES);
+    }
+
+    @Test
+    void onlyTheLoaderWriterAndRunnerUseDatabaseApis() {
+        noClasses().that().resideInAnyPackage("ws.probal.healthdata.loader.catalog..",
+                        "ws.probal.healthdata.loader.model..",
+                        "ws.probal.healthdata.loader.scenario..",
+                        "ws.probal.healthdata.loader.generator..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage("java.sql..", "javax.sql..", "org.springframework..")
                 .check(CLASSES);
     }
 

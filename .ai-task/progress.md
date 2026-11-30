@@ -11,8 +11,9 @@ Last updated: 2026-11-30
 | 3. Project setup | Reviewed and accepted by the owner on 2026-11-30 |
 | 4. Database migrations | Reviewed and accepted by the owner on 2026-11-30 |
 | 5. Repositories and services | Reviewed and accepted by the owner on 2026-11-30 |
-| 6. Synthetic data | **Next**: not planned in detail or approved |
-| 7 to 11 | Not started |
+| 6. Synthetic data | Implemented on 2026-11-30; **awaiting the owner's review** |
+| 7. MCP server | **Next**: not planned in detail or approved |
+| 8 to 11 | Not started |
 
 ## History
 
@@ -30,13 +31,32 @@ Last updated: 2026-11-30
 12. Built milestone 5.
 13. Owner asked for clearer separation of concerns; grouped files into sub-packages and added `PROJECT_STRUCTURE.md`.
 14. Owner had milestone 5 committed and pushed, then accepted it and approved the sub-package names.
+15. Owner approved the milestone 6 plan with all recommendations (OQ-35, 37 to 43).
+16. Built milestone 6.
 
 ## Repository state
 
-- Branch `develop`, with remote `origin`; milestones 3 to 5 are committed and pushed.
+- Branch `develop`, with remote `origin`; milestones 3 to 5 are committed and pushed. Milestone 6 is not committed.
 - `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
 - On the machine used for milestone 5 there was no `.env` or project database volume. Follow "First run" in `README.md` to create them.
 - `JAVA_HOME` on that machine did not point to Java 21; `C:\Program Files\Java\jdk-21` was used.
+
+## What milestone 6 added
+
+| Path | Purpose |
+|---|---|
+| `src/main/java/.../loader/{catalog,model,scenario,generator,writer,run}/` | Synthetic dataset and its loader |
+| `src/main/resources/application-load.yaml` | `load` profile |
+| `src/test/java/.../loader/` | Rule, loading, startup and scenario tests |
+
+Differences from the milestone 6 plan:
+
+- A `model` sub-package was added for the in-memory dataset.
+- LOINC codes were checked through the US National Library of Medicine, because `loinc.org` refused automated requests.
+- The "as of" setting is a date. Scenario histories are fixed; only generated patients and planned order ends follow it.
+- The unit-difference case uses `10*9/L` for white cells, so the LOINC code stays correct.
+- There is no rule check for textual flags: the database already enforces it.
+- HDL cholesterol (`2085-9`) was added to have a lower-bound-only test.
 
 ## What milestone 5 added
 
@@ -58,13 +78,14 @@ The sub-package layout is approved (architecture section 3.6).
 
 ## Last verification
 
-`./mvnw clean verify` on Java 21: 302 tests passed. In scratch copies, removing the access check or the summary transaction made tests fail. After the sub-package change, a temporary Compose project migrated, the app connected, and the project was removed.
+`./mvnw clean verify` on Java 21: 347 tests passed. A temporary Compose project migrated, loaded both sizes, refused a second load and was removed. Details in architecture section 2.7.
 
 ```sh
 sdk env
 docker compose up -d --wait
 ./mvnw verify
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=migrate
+./mvnw spring-boot:run -Dspring-boot.run.profiles=load
 ./mvnw spring-boot:run   # connects, then exits
 docker compose down
 ```
@@ -74,8 +95,10 @@ Ports 5432 and 5433 belong to the owner's other containers. Do not touch them.
 ## Notes for later milestones
 
 - `support/DatabaseTest` (test code) offers a migrated container and row builders.
-- The fixtures set explicit IDs, so identity sequences do not advance. Default inserts after loading them collide. The milestone 6 loader must handle this.
-- Loader has no `DELETE` or `TRUNCATE` (OQ-35, milestone 6).
+- The test fixtures set explicit IDs, so default inserts after loading them collide. The loader lets the database assign IDs.
+- The loader fills only an empty database; reload by recreating the volume.
+- Scenario MRNs are listed in `README.md`.
+- `QueryPlanTests` still generates its own rows.
 - Each new table needs its own grants.
 - The app does not check at startup that the schema is migrated.
 - A new patient use case must call `PatientAccess.require` first and be added to `AccessControlTests`.
@@ -85,6 +108,7 @@ Ports 5432 and 5433 belong to the owner's other containers. Do not touch them.
 - Tools build `Caller`, `DateRange` and `ResultLimit`, and map `InvalidRequestException`, `PatientNotAccessibleException` and `UnknownLabTestException` to tool errors.
 - Parsing date strings belongs to the tool layer.
 - Still to design: patient search (OQ-1), listing available lab tests (OQ-17), a length limit on free text.
+- Test data for these: `SYN-000013` and `SYN-000014` share a name; `SYN-000015` has long and instruction-like text.
 - Replace `LocalDeveloperAccessPolicy` at milestone 10.
 
 ## MCP trial findings
@@ -108,6 +132,5 @@ The trial does not decide the transport (OQ-4).
 |---|---|---|
 | OQ-1 | How users find a `patientId` (milestone 8) | Limited patient search |
 | OQ-4 | Transport and authentication | STDIO first, HTTP at milestone 10 |
-| OQ-35 | Loader `DELETE` and `TRUNCATE` | Decide at milestone 6 |
 
 Still Proposed: Spring Security, Claude Code as client, tool catalogue, remaining security and testing proposals, roadmap.

@@ -1,40 +1,37 @@
-# Next Plan: Milestone 6, Synthetic Data
+# Next Plan: Milestone 7, MCP Server
 
-**Status: draft summary. Not approved.** Refine it, show it to the owner and wait for approval.
+**Status: draft summary. Not approved.** Milestone 6 must be reviewed first. Refine this, show it to the owner and wait for approval.
 
 ## Objective
 
-A repeatable, realistic and clearly synthetic dataset.
+A working protocol endpoint.
 
 ## Done when
 
-It loads cleanly, covers pending, ongoing, empty and boundary cases, and contains no real data.
+A test client lists and calls a trivial health-check tool, and `OQ-4` is decided.
 
 ## Scope
 
 | Include | Exclude |
 |---|---|
-| Data generator or seed set, run as `healthdata_loader` | MCP (milestone 7) |
-| Reference data first, then clinical data (OQ-20) | Real patient data in any form |
-| Checks for rules the database does not enforce | Schema changes, unless a need is shown |
+| Spring AI MCP server on the chosen transport | Healthcare tools (milestone 8) |
+| One health-check tool without patient data | Patient search (OQ-1) |
+| Protocol test with a client | Authentication (milestone 10) |
 
 ## Design points to watch
 
-- Admission writes need `READ COMMITTED`; a stay and its admission belong in one transaction.
-- Explicit IDs do not advance identity sequences.
-- The loader cannot delete or truncate (OQ-35), so decide how a reload works.
-- Validate ICD-10-CM and LOINC codes against official sources. Do not invent RxNorm codes.
-- Check clinical event times are plausible for their encounter, and flags agree with reference ranges (sections 5.3 and 6.3).
-- Control `dose_unit`, `route` and `frequency` values.
-- No `ACTIVE` order should be past its end date.
-- MRNs match `^SYN-[0-9]{6}$` (OQ-33); names are obviously fake.
-- Include awkward cases: more than 100 records for one patient, a patient with none, textual and corrected results, a discharge as `DECEASED`.
+See "MCP trial findings" in `progress.md`.
+
+- Set `spring.main.keep-alive=true` for STDIO.
+- **Unresolved:** the process did not exit when its input closed. Add and test a clean shutdown.
+- Declare tools read-only; the defaults are not.
+- Keep standard output for protocol messages only.
+- The server must not run in the `migrate` or `load` profile, and those must still exit.
+- `DatabaseConnectionCheck` and startup order.
 
 ## Questions to settle in the plan
 
 | Question | Suggestion |
 |---|---|
-| Fixed SQL seed or generator? | Generator with a fixed random seed |
-| Where does it live and how is it run? | A separate profile or script, never in the default application run |
-| How large? | Small by default, with a larger option for query plan checks |
-| OQ-35: reload | Recreate the local database volume; grant the loader no `DELETE` |
+| OQ-4: transport | STDIO first, HTTP at milestone 10 |
+| Client revisions | `2026-07-28` only, unless another client needs more |

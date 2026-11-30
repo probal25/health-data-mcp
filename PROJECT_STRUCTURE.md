@@ -10,8 +10,9 @@ What each package and file is for. Design reasons are in [PROPOSED_ARCHITECTURE.
 | `application` | What the system does, and who may do it | `domain` |
 | `persistence` | How data is read from PostgreSQL | `domain`, `application.repository` |
 | `mcp` | How AI clients call the system (empty until milestone 7) | `domain`, `application` except `repository` |
+| `loader` | How synthetic data is created and written; `load` profile only | `domain` |
 
-`ArchitectureTests` checks these rules.
+`ArchitectureTests` checks these rules. Nothing depends on `loader`.
 
 A request flows in one direction:
 
@@ -103,6 +104,41 @@ The repository interfaces belong to `application` because the services decide wh
 
 Empty until milestone 7. Tools will only translate requests and results.
 
+### `loader`: synthetic data
+
+`run` assembles a dataset from `catalog`, `scenario` and `generator`, expressed in `model`,
+and hands it to `writer`.
+
+| Package | File | Purpose |
+|---|---|---|
+| `catalog` | `ReferenceCatalog` | Diagnosis codes, lab tests and drugs |
+| | `CatalogDiagnosisCode`, `CatalogLabTest`, `CatalogDrug` | One reference entry; a lab test also decides flags |
+| | `DoseUnit`, `Route`, `Frequency` | The allowed order values |
+| | `FakeNames` | Names for invented people |
+| `model` | `SyntheticDataset` | Everything one load writes |
+| | `SyntheticPatient`, `SyntheticEncounter`, `SyntheticAdmission` | A person, a contact and a stay |
+| | `SyntheticDiagnosis`, `SyntheticLabResult`, `SyntheticOrder` | Records of an encounter |
+| `scenario` | `ScenarioPatients` | The hand-written patients and their MRNs |
+| | `ExampleScenarios` | The patients of architecture section 6.7 |
+| | `RecordCountScenarios` | No, some and very many records |
+| | `EncounterScenarios` | Stays, emergency visits and death |
+| | `ClinicalRecordScenarios` | Awkward lab results and orders |
+| | `DemographicScenarios` | Newborn, leap day, identical names |
+| | `FreeTextScenarios` | Long and instruction-like text |
+| | `ScenarioValues` | Short notation for dates and numbers |
+| `generator` | `BackgroundPatientGenerator` | One generated patient |
+| | `HistoryGenerator`, `HistoryDensity` | That patient's encounters, and how many |
+| | `LabResultGenerator` | Values, statuses and times of results |
+| | `ClinicalProfile`, `AcuteIllness` | Which diagnoses, tests and drugs belong together |
+| | `SeededChoices` | Repeatable random choices |
+| `writer` | `SyntheticDataWriter` | Inserts a dataset, reference data first |
+| | `TargetDatabase` | The tables and whether they have rows |
+| `run` | `LoaderConfiguration`, `LoaderProperties`, `DatasetSize` | The `load` profile and its settings |
+| | `LoadRunner` | Loads once at startup and logs row counts |
+| | `DatasetAssembler` | Combines reference data, scenarios and generated patients |
+| | `SyntheticDataLoader` | One transaction into an empty database |
+| | `DatabaseNotEmptyException` | A load was refused |
+
 ## Configuration and database
 
 | Path | Purpose |
@@ -113,6 +149,7 @@ Empty until milestone 7. Tools will only translate requests and results.
 | `docker/initdb/01-roles.sql` | Creates the owner, loader and read-only app roles |
 | `src/main/resources/application.yaml` | Default settings: connect as the read-only role |
 | `src/main/resources/application-migrate.yaml` | `migrate` profile: run Flyway as the owner |
+| `src/main/resources/application-load.yaml` | `load` profile: connect as the loader role |
 | `src/main/resources/db/migration/V1__tables.sql` | Tables, keys and row rules |
 | `.../V2__indexes_and_exclusion.sql` | Indexes and the inpatient overlap rule |
 | `.../V3__triggers.sql` | Rules that need triggers |
@@ -127,6 +164,13 @@ Paths are below `src/test/java/ws/probal/healthdata/`.
 | `support` | `TestPostgres` | A PostgreSQL container with the project roles |
 | | `DatabaseTest` | Base class: migrated, empty database and row builders |
 | | `RetrievalTest` | Base class: the application on that database, reading as the app role |
+| | `SyntheticData` | Builds and loads the synthetic dataset |
+| `loader` | `SyntheticDataRuleTests` | Loaded data obeys every rule, and each rule detects a bad row |
+| | `DataRule` | The rules the database does not enforce, as SQL |
+| `loader.run` | `DatasetAssemblerTests` | Repeatability, MRNs and settings |
+| | `SyntheticDataLoaderTests` | All or nothing, empty database only, same content twice |
+| | `LoadStartupTests` | Only the `load` profile writes data |
+| `loader.scenario` | `ScenarioRetrievalTests` | Services return each scenario case |
 | `architecture` | `ArchitectureTests` | Package dependency rules |
 | `domain.patient` | `PatientTests` | Age calculation |
 | `domain.query` | `QueryRuleTests` | Date ranges, limits and truncation |
@@ -155,5 +199,7 @@ Paths are below `src/test/java/ws/probal/healthdata/`.
 | A use case | `application.service`; call `PatientAccess.require` first and add it to `AccessControlTests` |
 | A new query | An interface method in `application.repository`, SQL in `persistence.repository`, a case in `QueryPlanTests` |
 | An access rule | `application.access` |
+| A synthetic case | `loader.scenario`, with a test in `ScenarioRetrievalTests` |
+| A reference code | `ReferenceCatalog`, after checking it against its official source |
 | A schema change | A new migration with its grants |
 | An MCP tool | `mcp` |

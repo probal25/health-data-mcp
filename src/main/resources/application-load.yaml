@@ -1,0 +1,9 @@
+# Loads the synthetic dataset into an empty, migrated database, then exits:
+#   ./mvnw spring-boot:run -Dspring-boot.run.profiles=load
+# For the large dataset add:
+#   -Dspring-boot.run.arguments=--healthdata.synthetic.size=large
+spring:
+  datasource:
+    # May insert and update, but not delete or change the schema.
+    username: healthdata_loader
+    password: ${DB_LOADER_PASSWORD:}
