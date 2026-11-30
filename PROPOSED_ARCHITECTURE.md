@@ -4,7 +4,7 @@
 |---|---|
 | **Document status** | Schema design, project setup, migration and retrieval decisions approved on 2026-11-30; other areas awaiting review |
 | **Date** | 2026-11-30 |
-| **Stage** | Milestone 4 accepted. Milestone 5 (repositories and services) implemented on 2026-11-30, awaiting review. No MCP tools exist yet. |
+| **Stage** | Milestone 5 (repositories and services) implemented and accepted on 2026-11-30. No MCP tools exist yet. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -278,7 +278,7 @@ Authorization belongs in the service layer so that REST APIs and agents cannot b
 
 These are packages under `ws.probal.healthdata` in one Maven module. An ArchUnit test stops MCP types leaking into `domain` or `application`.
 
-**Sub-packages** (Proposed: requested by the owner on 2026-11-30, awaiting review). The four modules and their direction of dependency are unchanged. [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) describes each file.
+**Sub-packages** (**Approved** on 2026-11-30). The four modules and their direction of dependency are unchanged. [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) describes each file.
 
 | Module | Sub-packages | Grouped by |
 |---|---|---|
@@ -1208,7 +1208,7 @@ Approved with the milestone 5 plan:
 
 ## 13. Implementation Roadmap
 
-**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 and 4 are accepted (sections 2.4 and 2.5). Milestone 5 is implemented and awaits review (section 2.6). Milestone 6 onward has not started.
+**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3, 4 and 5 are accepted (sections 2.4 to 2.6). Milestone 6 onward has not started.
 
 > **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
 
@@ -1226,7 +1226,7 @@ Approved with the milestone 5 plan:
 | 10 | **Security and authorization:** controlled access | Authentication, patient-level policy, audit log, safe errors | OAuth concepts, Spring Security, threat modelling | Authorization matrix passes; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 
-**Next step:** review milestone 5, then plan milestone 6 (synthetic data). Implementation waits for your approval.
+**Next step:** plan milestone 6 (synthetic data). Implementation waits for your approval.
 
 ---
 

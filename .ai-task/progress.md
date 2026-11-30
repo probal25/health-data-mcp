@@ -10,7 +10,7 @@ Last updated: 2026-11-30
 | 2. PostgreSQL schema | Approved; run in a database by milestone 4 |
 | 3. Project setup | Reviewed and accepted by the owner on 2026-11-30 |
 | 4. Database migrations | Reviewed and accepted by the owner on 2026-11-30 |
-| 5. Repositories and services | Implemented; **awaiting the owner's review** |
+| 5. Repositories and services | Reviewed and accepted by the owner on 2026-11-30 |
 | 6. Synthetic data | **Next**: not planned in detail or approved |
 | 7 to 11 | Not started |
 
@@ -29,10 +29,11 @@ Last updated: 2026-11-30
 11. Owner answered OQ-13, 16, 17, 18, 22, 26, deferred OQ-1 to milestone 8 and approved the milestone 5 plan.
 12. Built milestone 5.
 13. Owner asked for clearer separation of concerns; grouped files into sub-packages and added `PROJECT_STRUCTURE.md`.
+14. Owner had milestone 5 committed and pushed, then accepted it and approved the sub-package names.
 
 ## Repository state
 
-- Branch `develop`, with remote `origin`; milestones 3 to 5 are committed. Milestone 5 was committed at the owner's request and has not been pushed.
+- Branch `develop`, with remote `origin`; milestones 3 to 5 are committed and pushed.
 - `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
 - On the machine used for milestone 5 there was no `.env` or project database volume. Follow "First run" in `README.md` to create them.
 - `JAVA_HOME` on that machine did not point to Java 21; `C:\Program Files\Java\jdk-21` was used.
@@ -47,7 +48,7 @@ Last updated: 2026-11-30
 | `src/test/java/.../support/` | Shared test base classes, including those from milestone 4 |
 | `PROJECT_STRUCTURE.md` | Purpose of every package and file |
 
-The sub-package layout awaits the owner's review (architecture section 3.6).
+The sub-package layout is approved (architecture section 3.6).
 
 ## Differences from the milestone 5 plan
 

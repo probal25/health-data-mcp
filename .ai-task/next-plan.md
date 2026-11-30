@@ -1,6 +1,6 @@
 # Next Plan: Milestone 6, Synthetic Data
 
-**Status: draft summary. Not approved.** First confirm that the owner has accepted milestone 5. Then refine this, show it to the owner and wait for approval.
+**Status: draft summary. Not approved.** Refine it, show it to the owner and wait for approval.
 
 ## Objective
 
