@@ -4,7 +4,7 @@ Handoff notes so a new AI session can continue this project.
 
 ## Start a new session with this prompt
 
-> Read `.ai-task/README.md`, `.ai-task/progress.md` and `.ai-task/next-plan.md`, then plan milestone 5 and wait for my approval.
+> Read `.ai-task/README.md`, `.ai-task/progress.md` and `.ai-task/next-plan.md`, then plan milestone 6 and wait for my approval.
 
 ## Read in this order
 
@@ -14,6 +14,7 @@ Handoff notes so a new AI session can continue this project.
 | `progress.md` | What is done, current state, decisions and findings |
 | `next-plan.md` | Summary of the next milestone (not yet approved) |
 | `../PROPOSED_ARCHITECTURE.md` | **Source of truth** for design and approval status |
+| `../PROJECT_STRUCTURE.md` | Purpose of each package and file; update it when files change |
 | `../.ai-prompts/project_defination.txt` | The original Step 2 prompt |
 
 If these notes disagree with the architecture document or the code, trust the document and the code, then fix the notes.
@@ -29,6 +30,7 @@ A learning project: a read-only MCP server that retrieves **synthetic** healthca
 - Show a plan and wait for approval before creating or changing project files for a new milestone.
 - Never mark anything **Approved** without the owner's confirmation. Record unclear decisions as **Pending**.
 - Commit or push only when asked.
+- Keep concerns separated: packages with meaningful names, and a stated purpose for every file.
 - Synthetic data only.
 
 ## Keep these notes current

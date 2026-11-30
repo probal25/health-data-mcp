@@ -7,11 +7,12 @@ Last updated: 2026-11-30
 | Milestone (architecture section 13) | State |
 |---|---|
 | 1. Domain model | Decisions approved |
-| 2. PostgreSQL schema | Approved; now run in a database by milestone 4 |
+| 2. PostgreSQL schema | Approved; run in a database by milestone 4 |
 | 3. Project setup | Reviewed and accepted by the owner on 2026-11-30 |
 | 4. Database migrations | Reviewed and accepted by the owner on 2026-11-30 |
-| 5. Repositories and services | **Next**: not planned in detail or approved |
-| 6 to 11 | Not started |
+| 5. Repositories and services | Implemented; **awaiting the owner's review** |
+| 6. Synthetic data | **Next**: not planned in detail or approved |
+| 7 to 11 | Not started |
 
 ## History
 
@@ -25,27 +26,38 @@ Last updated: 2026-11-30
 8. Owner accepted milestone 3, approved the milestone 4 plan (OQ-27 to OQ-36) and asked for the milestone 3 commit.
 9. Built milestone 4. Owner approved recreating the local database volume.
 10. Owner reviewed and accepted milestone 4.
+11. Owner answered OQ-13, 16, 17, 18, 22, 26, deferred OQ-1 to milestone 8 and approved the milestone 5 plan.
+12. Built milestone 5.
+13. Owner asked for clearer separation of concerns; grouped files into sub-packages and added `PROJECT_STRUCTURE.md`.
 
 ## Repository state
 
-- Branch `master`; milestones 3 and 4 are committed. Nothing has been pushed.
-- `.env` holds generated local database passwords and is ignored by Git. Never copy it into notes or commits.
-- `.idea/`, `out/` and `.mcp.json` are ignored.
-- The Compose database was running on `localhost:5434`, migrated to version 4, with no data.
+- Branch `develop`, with remote `origin`; milestones 3 to 5 are committed. Milestone 5 was committed at the owner's request and has not been pushed.
+- `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
+- On the machine used for milestone 5 there was no `.env` or project database volume. Follow "First run" in `README.md` to create them.
+- `JAVA_HOME` on that machine did not point to Java 21; `C:\Program Files\Java\jdk-21` was used.
 
-## What milestone 4 added
+## What milestone 5 added
 
 | Path | Purpose |
 |---|---|
-| `docker/initdb/01-roles.sql` | Owner, loader and read-only app roles; shared by Compose and tests |
-| `src/main/resources/db/migration/V1` to `V4` | Tables, indexes and exclusion, triggers, grants |
-| `src/main/resources/application-migrate.yaml` | Flyway as the owner; disabled by default |
-| `src/test/java/.../database/` | Constraint, trigger, concurrency, role and startup tests |
-| `src/test/resources/fixtures/` | Architecture section 6.7 examples |
+| `src/main/java/.../domain/<subject>/` | Read models, enums and request values |
+| `src/main/java/.../application/{service,access,repository,result,config}/` | Use cases, access check, repository interfaces |
+| `src/main/java/.../persistence/{repository,health}/` | SQL repositories using `JdbcClient`; connection check |
+| `src/test/java/.../support/` | Shared test base classes, including those from milestone 4 |
+| `PROJECT_STRUCTURE.md` | Purpose of every package and file |
+
+The sub-package layout awaits the owner's review (architecture section 3.6).
+
+## Differences from the milestone 5 plan
+
+- `InvalidRequestException` is in `domain`, because `DateRange` and `ResultLimit` throw it.
+- The medication types are named `MedicationOrderService` and `MedicationOrderRepository`.
+- The query plan data was enlarged to 10,000 admissions. At 2,000 PostgreSQL scanned the whole table. No index was added.
 
 ## Last verification
 
-`./mvnw clean verify` on Java 21: 185 tests passed. With the row lock removed in a scratch copy, both concurrency tests failed as expected. The recreated local database migrated and the app connected.
+`./mvnw clean verify` on Java 21: 302 tests passed. In scratch copies, removing the access check or the summary transaction made tests fail. After the sub-package change, a temporary Compose project migrated, the app connected, and the project was removed.
 
 ```sh
 sdk env
@@ -60,13 +72,21 @@ Ports 5432 and 5433 belong to the owner's other containers. Do not touch them.
 
 ## Notes for later milestones
 
-- `DatabaseTest` (test code) offers a migrated container and row builders. Reuse it for repository tests.
+- `support/DatabaseTest` (test code) offers a migrated container and row builders.
 - The fixtures set explicit IDs, so identity sequences do not advance. Default inserts after loading them collide. The milestone 6 loader must handle this.
 - Loader has no `DELETE` or `TRUNCATE` (OQ-35, milestone 6).
 - Each new table needs its own grants.
 - The app does not check at startup that the schema is migrated.
+- A new patient use case must call `PatientAccess.require` first and be added to `AccessControlTests`.
 
-## MCP trial findings (for milestones 7 and 8)
+## For milestones 7 and 8
+
+- Tools build `Caller`, `DateRange` and `ResultLimit`, and map `InvalidRequestException`, `PatientNotAccessibleException` and `UnknownLabTestException` to tool errors.
+- Parsing date strings belongs to the tool layer.
+- Still to design: patient search (OQ-1), listing available lab tests (OQ-17), a length limit on free text.
+- Replace `LocalDeveloperAccessPolicy` at milestone 10.
+
+## MCP trial findings
 
 A temporary Spring AI 2.1.0 STDIO server (in a session scratchpad, not in the project) worked with Claude Code 2.1.332 over MCP 2026-07-28: `server/discover`, `tools/list`, `tools/call`.
 
@@ -85,13 +105,8 @@ The trial does not decide the transport (OQ-4).
 
 | ID | Topic | Recommendation |
 |---|---|---|
-| OQ-26 | `JdbcClient` or Spring Data JDBC (milestone 5) | `JdbcClient` (the connection check already uses it, which does not decide this) |
-| OQ-1 | How users find a `patientId` | Limited patient search |
+| OQ-1 | How users find a `patientId` (milestone 8) | Limited patient search |
 | OQ-4 | Transport and authentication | STDIO first, HTTP at milestone 10 |
-| OQ-13 | Patient identifier in tools | Internal number |
-| OQ-16 | Date range format | `fromDate`, `toDate`, UTC |
-| OQ-17 | `testType` meaning | LOINC code |
-| OQ-18 | Authorization model | Assigned patients |
-| OQ-22 | Result limits | Default 20, maximum 100 |
+| OQ-35 | Loader `DELETE` and `TRUNCATE` | Decide at milestone 6 |
 
-Still Proposed: Spring Security, Claude Code as client, tool catalogue, security and testing proposals, roadmap.
+Still Proposed: Spring Security, Claude Code as client, tool catalogue, remaining security and testing proposals, roadmap.

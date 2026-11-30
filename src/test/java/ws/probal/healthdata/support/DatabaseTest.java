@@ -1,4 +1,4 @@
-package ws.probal.healthdata.database;
+package ws.probal.healthdata.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -26,22 +26,22 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * before each test. Statements really commit, because some triggers run at commit.
  * Data is written as the loader role.
  */
-abstract class DatabaseTest {
+public abstract class DatabaseTest {
 
-    static final String CHECK_VIOLATION = "23514";
-    static final String UNIQUE_VIOLATION = "23505";
-    static final String EXCLUSION_VIOLATION = "23P01";
-    static final String FOREIGN_KEY_VIOLATION = "23503";
-    static final String RESTRICT_VIOLATION = "23001";
-    static final String NOT_NULL_VIOLATION = "23502";
-    static final String INSUFFICIENT_PRIVILEGE = "42501";
-    static final String READ_ONLY_TRANSACTION = "25006";
-    static final String INVALID_TRANSACTION_STATE = "25000";
+    protected static final String CHECK_VIOLATION = "23514";
+    protected static final String UNIQUE_VIOLATION = "23505";
+    protected static final String EXCLUSION_VIOLATION = "23P01";
+    protected static final String FOREIGN_KEY_VIOLATION = "23503";
+    protected static final String RESTRICT_VIOLATION = "23001";
+    protected static final String NOT_NULL_VIOLATION = "23502";
+    protected static final String INSUFFICIENT_PRIVILEGE = "42501";
+    protected static final String READ_ONLY_TRANSACTION = "25006";
+    protected static final String INVALID_TRANSACTION_STATE = "25000";
 
-    static final String TABLES = "patient, encounter, admission, diagnosis_code, diagnosis, "
+    protected static final String TABLES = "patient, encounter, admission, diagnosis_code, diagnosis, "
             + "lab_test, lab_result, drug, medication";
 
-    static final PostgreSQLContainer postgres = TestPostgres.create();
+    protected static final PostgreSQLContainer postgres = TestPostgres.create();
 
     static {
         postgres.start();
@@ -52,7 +52,7 @@ abstract class DatabaseTest {
                 .migrate();
     }
 
-    Connection loader;
+    protected Connection loader;
 
     @BeforeEach
     void emptyDatabase() throws SQLException {
@@ -67,17 +67,17 @@ abstract class DatabaseTest {
         loader.close();
     }
 
-    static Connection connect(String role) throws SQLException {
+    protected static Connection connect(String role) throws SQLException {
         return TestPostgres.connect(postgres, role);
     }
 
-    static void execute(Connection connection, String sql) throws SQLException {
+    protected static void execute(Connection connection, String sql) throws SQLException {
         try (Statement statement = connection.createStatement()) {
             statement.execute(sql);
         }
     }
 
-    static String queryString(Connection connection, String sql) throws SQLException {
+    public static String queryString(Connection connection, String sql) throws SQLException {
         try (Statement statement = connection.createStatement();
                 ResultSet rows = statement.executeQuery(sql)) {
             assertThat(rows.next()).as("a row from: %s", sql).isTrue();
@@ -85,11 +85,11 @@ abstract class DatabaseTest {
         }
     }
 
-    static long queryLong(Connection connection, String sql) throws SQLException {
+    protected static long queryLong(Connection connection, String sql) throws SQLException {
         return Long.parseLong(queryString(connection, sql));
     }
 
-    static void loadExamples(Connection connection) throws SQLException {
+    protected static void loadExamples(Connection connection) throws SQLException {
         try (var script = DatabaseTest.class.getResourceAsStream("/fixtures/section-6-7-examples.sql")) {
             execute(connection, new String(script.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException e) {
@@ -97,7 +97,7 @@ abstract class DatabaseTest {
         }
     }
 
-    static void assertViolation(ThrowingCallable action, String sqlState, String constraint) {
+    protected static void assertViolation(ThrowingCallable action, String sqlState, String constraint) {
         Throwable thrown = catchThrowable(action);
 
         assertThat(thrown).isInstanceOf(PSQLException.class);
@@ -107,7 +107,7 @@ abstract class DatabaseTest {
                 .isEqualTo(constraint);
     }
 
-    static void assertSqlState(ThrowingCallable action, String sqlState) {
+    protected static void assertSqlState(ThrowingCallable action, String sqlState) {
         Throwable thrown = catchThrowable(action);
 
         assertThat(thrown).isInstanceOf(SQLException.class);
@@ -115,7 +115,7 @@ abstract class DatabaseTest {
     }
 
     /** A valid row as column names and SQL literals. Tests change only what they examine. */
-    static final class Row {
+    protected static final class Row {
 
         private final String table;
         private final Map<String, String> values = new LinkedHashMap<>();
@@ -124,17 +124,17 @@ abstract class DatabaseTest {
             this.table = table;
         }
 
-        static Row of(String table) {
+        public static Row of(String table) {
             return new Row(table);
         }
 
-        Row with(String column, Object sqlLiteral) {
+        public Row with(String column, Object sqlLiteral) {
             values.put(column, String.valueOf(sqlLiteral));
             return this;
         }
 
         /** Applies changes written as "column=literal; column=literal". */
-        Row change(String changes) {
+        public Row change(String changes) {
             for (String change : changes.split(";")) {
                 String[] parts = change.split("=", 2);
                 with(parts[0].strip(), parts[1].strip());
@@ -142,11 +142,11 @@ abstract class DatabaseTest {
             return this;
         }
 
-        void insert(Connection connection) throws SQLException {
+        public void insert(Connection connection) throws SQLException {
             execute(connection, sql());
         }
 
-        long insertReturning(Connection connection, String idColumn) throws SQLException {
+        public long insertReturning(Connection connection, String idColumn) throws SQLException {
             return queryLong(connection, sql() + " RETURNING " + idColumn);
         }
 
@@ -156,7 +156,7 @@ abstract class DatabaseTest {
         }
     }
 
-    static Row patient() {
+    protected static Row patient() {
         return Row.of("patient")
                 .with("mrn", "'SYN-000001'")
                 .with("given_name", "'Asha'")
@@ -165,21 +165,21 @@ abstract class DatabaseTest {
                 .with("sex_at_birth", "'FEMALE'");
     }
 
-    static Row encounter(long patientId) {
+    protected static Row encounter(long patientId) {
         return Row.of("encounter")
                 .with("patient_id", patientId)
                 .with("encounter_class", "'OUTPATIENT'")
                 .with("started_at", "'2026-05-11 09:00Z'");
     }
 
-    static Row inpatientEncounter(long patientId, String startedAt, String endedAt) {
+    protected static Row inpatientEncounter(long patientId, String startedAt, String endedAt) {
         return encounter(patientId)
                 .with("encounter_class", "'INPATIENT'")
                 .with("started_at", literal(startedAt))
                 .with("ended_at", literal(endedAt));
     }
 
-    static Row admission(long encounterId) {
+    protected static Row admission(long encounterId) {
         return Row.of("admission")
                 .with("encounter_id", encounterId)
                 .with("admission_type", "'EMERGENCY'")
@@ -188,13 +188,13 @@ abstract class DatabaseTest {
                 .with("admitted_at", "'2026-05-11 12:00Z'");
     }
 
-    static Row diagnosisCode() {
+    protected static Row diagnosisCode() {
         return Row.of("diagnosis_code")
                 .with("diagnosis_code", "'E11.9'")
                 .with("description", "'Type 2 diabetes mellitus without complications'");
     }
 
-    static Row diagnosis(long encounterId) {
+    protected static Row diagnosis(long encounterId) {
         return Row.of("diagnosis")
                 .with("encounter_id", encounterId)
                 .with("diagnosis_code", "'E11.9'")
@@ -202,14 +202,14 @@ abstract class DatabaseTest {
                 .with("recorded_at", "'2026-05-11 09:20Z'");
     }
 
-    static Row labTest() {
+    protected static Row labTest() {
         return Row.of("lab_test")
                 .with("loinc_code", "'4548-4'")
                 .with("test_name", "'Hemoglobin A1c'")
                 .with("default_unit", "'%'");
     }
 
-    static Row labResult(long encounterId, long labTestId) {
+    protected static Row labResult(long encounterId, long labTestId) {
         return Row.of("lab_result")
                 .with("encounter_id", encounterId)
                 .with("lab_test_id", labTestId)
@@ -220,14 +220,14 @@ abstract class DatabaseTest {
                 .with("resulted_at", "'2026-05-11 13:00Z'");
     }
 
-    static Row drug() {
+    protected static Row drug() {
         return Row.of("drug")
                 .with("generic_name", "'Metformin'")
                 .with("strength", "'500 mg'")
                 .with("dosage_form", "'Oral tablet'");
     }
 
-    static Row medication(long encounterId, long drugId) {
+    protected static Row medication(long encounterId, long drugId) {
         return Row.of("medication")
                 .with("encounter_id", encounterId)
                 .with("drug_id", drugId)
@@ -240,7 +240,7 @@ abstract class DatabaseTest {
                 .with("start_date", "'2026-05-11'");
     }
 
-    static String literal(String value) {
+    protected static String literal(String value) {
         return value == null ? "NULL" : "'" + value + "'";
     }
 }

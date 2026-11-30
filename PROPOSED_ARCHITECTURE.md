@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Document status** | Schema design, project setup and migration decisions approved on 2026-11-30; other areas awaiting review |
+| **Document status** | Schema design, project setup, migration and retrieval decisions approved on 2026-11-30; other areas awaiting review |
 | **Date** | 2026-11-30 |
-| **Stage** | Milestone 3 accepted. Milestone 4 (database migrations) implemented and accepted on 2026-11-30. No repositories or healthcare tools exist yet. |
+| **Stage** | Milestone 4 accepted. Milestone 5 (repositories and services) implemented on 2026-11-30, awaiting review. No MCP tools exist yet. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -15,7 +15,7 @@
 | **Proposed** | A recommendation in this document that has not been confirmed |
 | **Pending** | An open decision, listed in [section 12](#12-open-questions-and-pending-decisions) as `OQ-n` |
 
-The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2 and the migration decisions in section 12.3 were accepted on 2026-11-30. Anything else not marked **Approved** is not final.
+The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2, the migration decisions in section 12.3 and the retrieval decisions in section 12.4 were accepted on 2026-11-30. Anything else not marked **Approved** is not final.
 
 ## Table of Contents
 
@@ -65,11 +65,12 @@ The system lets AI assistants retrieve **synthetic** healthcare information thro
 | **Spring AI** | Provides the MCP server integration now and LLM integration later | Fast-moving API; upgrade together with Spring Boot | **Approved** |
 | **Spring AI MCP Server** | Boot starters and annotations (such as `@McpTool`) handle protocol plumbing | Protocol details are abstracted away; transport security is not automatic | **Approved** |
 | **Flyway** | Versioned, reviewable SQL migrations; the schema stays reproducible | Applied migrations must not be edited | **Approved** |
-| **JDBC with explicit SQL** | Explicit queries and predictable loading, suited to read-only retrieval | More SQL and mapping written by hand than with JPA; library not yet chosen (`OQ-26`) | **Approved** |
+| **JDBC with explicit SQL** | Explicit queries and predictable loading, suited to read-only retrieval; uses `JdbcClient` (`OQ-26`) | More SQL and mapping written by hand than with JPA | **Approved** |
 | **Maven (with Maven Wrapper)** | Widely used with Spring; the wrapper fixes the build tool version | Verbose configuration | **Approved** |
 | **Spring Security** | Standard authentication and authorization, including OAuth 2.1 style resource protection | Only protects HTTP transports, not local STDIO (section 8) | Proposed |
 | **JUnit 6 (Jupiter)** | Standard Java test framework; the version managed by Spring Boot 4.2 (approved in place of JUnit 5) | Examples written for older versions may need adjustment | **Approved** |
 | **Testcontainers** | Tests run against real PostgreSQL, so constraints behave as in production | Requires a container runtime; slower than in-memory tests | **Approved** |
+| **ArchUnit** | Tests the package dependency rules | One more test library, versioned outside the Spring Boot parent | **Approved** |
 | **Docker Compose** | One command for a repeatable local database, with no local PostgreSQL install (`OQ-24`) | Local development only, not a deployment design | **Approved** |
 | **Claude Code** | A convenient first MCP client for development and manual testing | One client proves nothing about other clients | Proposed |
 
@@ -137,6 +138,26 @@ Limitations:
 
 - The application does not check at startup that the schema is migrated.
 - Changes to an encounter's class or times, with or without an admission, require `READ COMMITTED`.
+
+### 2.6 Milestone 5 results (2026-11-30)
+
+| Check | Result |
+|---|---|
+| `./mvnw clean verify` on Java 21 | Passed: 302 tests against PostgreSQL 18 started by Testcontainers (299 before the sub-package change added three rules) |
+| Access check removed, or skipped by one service, in a scratch copy | Access tests failed, so they detect a missing check |
+| Summary transaction removed from a scratch copy | The snapshot test failed |
+| Temporary Compose database | `migrate` applied four migrations; the application started and connected |
+| Query plans on generated rows | No sequential scan on patient or clinical tables; no new index |
+
+With 2,000 admissions PostgreSQL read the whole `admission` table; with 10,000 it used the primary key.
+
+Limitations:
+
+- The access policy allows everything, so the server must stay local.
+- Age is calculated to today even after a discharge as `DECEASED`; there is no date of death.
+- An `ACTIVE` order may be past its end date; it is returned as stored.
+- Records beyond 100 cannot be retrieved.
+- Free text such as `encounter.reason` is returned unshortened; limit it at milestone 8.
 
 ---
 
@@ -255,7 +276,17 @@ Authorization belongs in the service layer so that REST APIs and agents cannot b
 | `persistence` | Repository implementations, SQL | `application`, `domain` |
 | `mcp` | Tool adapters and response shapes | `application`, `domain` |
 
-These are packages under `ws.probal.healthdata` in one Maven module. An automated architecture test (for example with ArchUnit, a proposed addition) can stop MCP types leaking into `domain` or `application`.
+These are packages under `ws.probal.healthdata` in one Maven module. An ArchUnit test stops MCP types leaking into `domain` or `application`.
+
+**Sub-packages** (Proposed: requested by the owner on 2026-11-30, awaiting review). The four modules and their direction of dependency are unchanged. [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) describes each file.
+
+| Module | Sub-packages | Grouped by |
+|---|---|---|
+| `domain` | `patient`, `encounter`, `diagnosis`, `lab`, `medication`, `query` | Healthcare subject; `query` holds request values |
+| `application` | `service`, `access`, `repository`, `result`, `config` | Role |
+| `persistence` | `repository`, `health` | Role |
+
+Additional rules, also tested: `persistence` uses only `application.repository` from the application; `application.access` does not depend on `application.service`; `mcp` may not use repositories, so it cannot skip the access check.
 
 **Caution:** a layer that only forwards calls adds little. The service layer earns its place through authorization, limits and result assembly; avoid extra layers or mapping classes beyond that.
 
@@ -794,7 +825,7 @@ All people and events are invented. Identifiers are illustrative; times are UTC;
 
 ## 7. MCP Tool Catalogue
 
-**Status:** all five tools are Proposed. None is implemented. Service names are conceptual.
+**Status:** all five tools are Proposed and none is implemented. The services behind them exist (milestone 5): `PatientSummaryService`, `AdmissionService`, `DiagnosisService`, `LabResultService` and `MedicationOrderService`.
 
 > **Gap to resolve first (`OQ-1`):** every tool needs a `patientId`, but no tool finds one. A user who knows only a name or MRN cannot start. A narrowly limited `search_patients` tool is recommended.
 
@@ -807,7 +838,7 @@ All people and events are invented. Identifiers are illustrative; times are UTC;
 - Distinguish "no records" from an error. For "does not exist" and "not allowed", return the same message.
 - Rate limit calls and sanitize output. The MCP specification requires servers to validate inputs, control access, rate limit and sanitize outputs.
 
-`patientId` is proposed as the internal numeric identifier (`OQ-13`).
+`patientId` is the internal numeric identifier (**Approved**, `OQ-13`).
 
 ### 7.2 `get_patient_summary(patientId)`
 
@@ -912,7 +943,7 @@ Conceptual output:
 | Database privilege | Application role limited to reading clinical tables | **Approved** |
 | Minimization | No national identifiers, addresses, phone numbers, email or clinical notes | **Approved** |
 | Authentication | Depends on transport, below | Pending (`OQ-4`) |
-| Authorization | One service-layer check: may this caller read this patient? | Proposed |
+| Authorization | One service-layer check: may this caller read this patient? The policy currently allows the local developer everything | **Approved** (`OQ-18`) |
 | Input validation | Strict types, formats and limits; parameterized queries | Proposed |
 | Errors | Generic messages with a correlation identifier; no SQL, stack traces or hints about other patients | Proposed |
 | Logging | No clinical values, names or secrets in application logs | Proposed |
@@ -1102,7 +1133,7 @@ Split out a separate service only for a concrete reason, such as independent sca
 
 ## 12. Open Questions and Pending Decisions
 
-Sections 12.1 to 12.3 record approved decisions. Items in sections 12.4 and 12.5 are **Pending**, and a recommendation there is not an approval.
+Sections 12.1 to 12.4 record approved decisions. Items in section 12.5 are **Pending**, and a recommendation there is not an approval.
 
 ### 12.1 Approved schema decisions (2026-11-30)
 
@@ -1147,29 +1178,37 @@ Sections 12.1 to 12.3 record approved decisions. Items in sections 12.4 and 12.5
 | OQ-35 | Loader `DELETE` and `TRUNCATE` | Not granted; decide at milestone 6 |
 | OQ-36 | Editing migrations | Allowed until shared (recreate the local volume); afterwards add new versions only |
 
-### 12.4 Remaining setup choices
+### 12.4 Approved retrieval decisions (milestone 5, 2026-11-30)
 
-| ID | Question | Why it matters | Alternatives | Recommendation | Needed by |
-|---|---|---|---|---|---|
-| OQ-26 | Which JDBC library? | Shapes repository code | `JdbcClient`; Spring Data JDBC | `JdbcClient` | Milestone 5 |
+| ID | Question | Approved decision | Alternatives not chosen | Revisit if |
+|---|---|---|---|---|
+| OQ-13 | What identifies a patient in tool calls? | Internal number, protected by authorization | MRN; opaque public ID | The server is exposed to untrusted callers |
+| OQ-16 | Shape and time zone of `dateRange` | Optional `fromDate` and `toDate`, whole UTC days with both ends included; overlapping stays match | One string; local time | Users work in a local time zone |
+| OQ-17 | What is `testType`? | LOINC code. A way to list available tests is still to be designed (milestone 8) | Name; internal ID; category | Users cannot find codes |
+| OQ-18 | Authorization model | An access-policy interface in the service layer. For now the local developer may read all synthetic patients; assigned patients are the intended model at milestone 10 | Assigned patients now; roles and care relationships | A second user or network access is planned |
+| OQ-22 | Result limits | Default 20, maximum 100; a larger value is rejected | Fixed; silently reduced; paging | Records beyond 100 are needed |
+| OQ-26 | JDBC library | `JdbcClient` | Spring Data JDBC | Complex write models appear |
+
+Approved with the milestone 5 plan:
+
+- ArchUnit enforces the package dependency rules (section 3.6).
+- The patient summary lists at most 5 records in each section.
+- The summary reads in one read-only `REPEATABLE READ` transaction. `OQ-31` restricts writes only.
+- Truncated lists are flagged; there is no paging.
+- Lab results have no date filter.
 
 ### 12.5 Needed before tools and security (milestones 7 to 10)
 
 | ID | Question | Why it matters | Alternatives | Recommendation |
 |---|---|---|---|---|
-| OQ-1 | How does a user find a `patientId`? | Tools are unusable without it | Search tool; user supplies ID; lookup by MRN only | Limited search by MRN, or family name plus birth date |
+| OQ-1 | How does a user find a `patientId`? (deferred to milestone 8) | Tools are unusable without it | Search tool; user supplies ID; lookup by MRN only | Limited search by MRN, or family name plus birth date |
 | OQ-4 | Which transport and authentication? | Determines security possibilities | STDIO; Streamable HTTP; STDIO then HTTP | STDIO, then HTTP at milestone 10 |
-| OQ-13 | What identifies a patient in tool calls? | Usability and enumeration risk | Internal number; MRN; opaque public ID | Internal number plus authorization |
-| OQ-16 | Shape and time zone of `dateRange`? | Correct results at boundaries | Two dates; one string; UTC or local | `fromDate`, `toDate`, UTC |
-| OQ-17 | What is `testType`? | Names are ambiguous | LOINC; name; internal ID; category | LOINC code, with a way to list available tests |
-| OQ-18 | What is the authorization model? | Defines patient-level control | All-access developer; assigned patients; roles and care relationships | Assigned patients first |
-| OQ-22 | What are the result limits? | Disclosure and context size | Fixed; caller-adjustable within a cap; paging | Default 20, maximum 100 |
 
 ---
 
 ## 13. Implementation Roadmap
 
-**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved; the examples have been checked by review only, not in a database. Milestone 3 is accepted (section 2.4). Milestone 4 is accepted (section 2.5). Milestone 5 onward has not started.
+**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 and 4 are accepted (sections 2.4 and 2.5). Milestone 5 is implemented and awaits review (section 2.6). Milestone 6 onward has not started.
 
 > **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
 
@@ -1187,7 +1226,7 @@ Sections 12.1 to 12.3 record approved decisions. Items in sections 12.4 and 12.5
 | 10 | **Security and authorization:** controlled access | Authentication, patient-level policy, audit log, safe errors | OAuth concepts, Spring Security, threat modelling | Authorization matrix passes; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 
-**Next step:** plan milestone 5 (repositories and services). Implementation waits for your approval.
+**Next step:** review milestone 5, then plan milestone 6 (synthetic data). Implementation waits for your approval.
 
 ---
 

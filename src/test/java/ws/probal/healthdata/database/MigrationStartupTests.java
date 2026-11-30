@@ -15,6 +15,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import ws.probal.healthdata.HealthDataMcpApplication;
+import ws.probal.healthdata.support.DatabaseTest;
+import ws.probal.healthdata.support.TestPostgres;
 
 /** Starts the real application against an empty database, with and without migrating. */
 @Testcontainers

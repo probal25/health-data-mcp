@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import ws.probal.healthdata.support.DatabaseTest;
+
 /** Rules spanning encounter and admission, which triggers check at commit. */
 class AdmissionConsistencyTests extends DatabaseTest {
 

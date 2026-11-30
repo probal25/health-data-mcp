@@ -1,4 +1,4 @@
-package ws.probal.healthdata;
+package ws.probal.healthdata.persistence.health;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

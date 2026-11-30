@@ -2,8 +2,11 @@
 
 Read-only retrieval of **synthetic** healthcare data through MCP.
 Design: [PROPOSED_ARCHITECTURE.md](PROPOSED_ARCHITECTURE.md).
+Purpose of each package and file: [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
-Current stage: milestone 4 (database migrations). There are no repositories or MCP tools yet.
+Current stage: milestone 5 (repositories and services). There are no MCP tools yet.
+
+The access policy currently allows every caller to read every synthetic patient. Keep the application local.
 
 ## Requirements
 

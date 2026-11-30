@@ -1,4 +1,4 @@
 /**
- * Healthcare concepts and rules. Depends on no other application package.
+ * Healthcare concepts and rules, grouped by subject. Depends only on the JDK.
  */
 package ws.probal.healthdata.domain;

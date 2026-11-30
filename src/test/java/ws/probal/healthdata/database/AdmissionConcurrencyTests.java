@@ -17,6 +17,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.postgresql.PGConnection;
 
+import ws.probal.healthdata.support.DatabaseTest;
+import ws.probal.healthdata.support.TestPostgres;
+
 /**
  * One transaction admits a patient while another makes the same encounter an outpatient
  * one. Each is valid alone, so only the row lock stops both from committing.

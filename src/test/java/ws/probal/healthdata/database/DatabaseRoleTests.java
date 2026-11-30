@@ -10,6 +10,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import ws.probal.healthdata.support.DatabaseTest;
+import ws.probal.healthdata.support.TestPostgres;
+
 class DatabaseRoleTests extends DatabaseTest {
 
     @Test

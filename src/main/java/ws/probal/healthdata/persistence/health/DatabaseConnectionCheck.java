@@ -1,4 +1,4 @@
-package ws.probal.healthdata.persistence;
+package ws.probal.healthdata.persistence.health;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

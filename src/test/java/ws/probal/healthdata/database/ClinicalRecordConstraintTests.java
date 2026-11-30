@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import ws.probal.healthdata.support.DatabaseTest;
+
 /** Diagnoses, lab results and medication orders. */
 class ClinicalRecordConstraintTests extends DatabaseTest {
 
