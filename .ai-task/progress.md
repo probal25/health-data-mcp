@@ -11,7 +11,7 @@ Last updated: 2026-11-30
 | 3. Project setup | Reviewed and accepted by the owner on 2026-11-30 |
 | 4. Database migrations | Reviewed and accepted by the owner on 2026-11-30 |
 | 5. Repositories and services | Reviewed and accepted by the owner on 2026-11-30 |
-| 6. Synthetic data | Implemented on 2026-11-30; **awaiting the owner's review** |
+| 6. Synthetic data | Reviewed and accepted by the owner on 2026-11-30 |
 | 7. MCP server | **Next**: not planned in detail or approved |
 | 8 to 11 | Not started |
 
@@ -33,10 +33,11 @@ Last updated: 2026-11-30
 14. Owner had milestone 5 committed and pushed, then accepted it and approved the sub-package names.
 15. Owner approved the milestone 6 plan with all recommendations (OQ-35, 37 to 43).
 16. Built milestone 6.
+17. Owner accepted milestone 6 and asked for it to be committed and pushed.
 
 ## Repository state
 
-- Branch `develop`, with remote `origin`; milestones 3 to 5 are committed and pushed. Milestone 6 is not committed.
+- Branch `develop`, with remote `origin`; milestones 3 to 6 are committed and pushed.
 - `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
 - On the machine used for milestone 5 there was no `.env` or project database volume. Follow "First run" in `README.md` to create them.
 - `JAVA_HOME` on that machine did not point to Java 21; `C:\Program Files\Java\jdk-21` was used.

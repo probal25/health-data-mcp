@@ -1,6 +1,6 @@
 # Next Plan: Milestone 7, MCP Server
 
-**Status: draft summary. Not approved.** Milestone 6 must be reviewed first. Refine this, show it to the owner and wait for approval.
+**Status: draft summary. Not approved.** Refine it, show it to the owner and wait for approval.
 
 ## Objective
 
