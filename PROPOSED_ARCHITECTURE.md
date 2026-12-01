@@ -4,7 +4,7 @@
 |---|---|
 | **Document status** | Schema design, project setup, migration, retrieval and synthetic data decisions approved on 2026-11-30; other areas awaiting review |
 | **Date** | 2026-12-01 |
-| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented on 2026-12-01, awaiting review. |
+| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented and accepted on 2026-12-01. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -1412,7 +1412,7 @@ Approved with the milestone 8 plan:
 
 ## 13. Implementation Roadmap
 
-**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 9 are accepted (sections 2.4 to 2.10). Milestone 10A is built and awaits review (section 2.11); 10B and 11 have not started.
+**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 9 and 10A are accepted (sections 2.4 to 2.11). 10B and 11 have not started.
 
 > **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
 
@@ -1431,7 +1431,7 @@ Approved with the milestone 8 plan:
 | 10B | **Sign-in over HTTP:** known callers | Streamable HTTP, Spring Authorization Server, rate limiting | OAuth concepts, Spring Security, threat modelling | Matrix passes over HTTP; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 
-**Next step:** review milestone 10A, then confirm the plan for 10B. Implementation waits for your approval.
+**Next step:** confirm the plan for milestone 10B. Implementation waits for your approval.
 
 ---
 

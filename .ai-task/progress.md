@@ -15,8 +15,8 @@ Last updated: 2026-12-01
 | 7. MCP server | Reviewed and accepted by the owner on 2026-12-01 |
 | 8. Initial tools | Reviewed and accepted by the owner on 2026-12-01 |
 | 9. Connect Claude Code | Reviewed and accepted by the owner on 2026-12-01 |
-| 10A. Access rules and audit | Built on 2026-12-01; **awaiting review** |
-| 10B. HTTP, sign-in, rate limiting | Outline approved with the milestone 10 plan; to be confirmed before it starts |
+| 10A. Access rules and audit | Reviewed and accepted by the owner on 2026-12-01 |
+| 10B. HTTP, sign-in, rate limiting | **Next**: outline approved with the milestone 10 plan; to be confirmed before it starts |
 | 11 | Not started |
 
 ## History
@@ -54,11 +54,12 @@ Last updated: 2026-12-01
 31. Owner chose two parts, Spring Authorization Server, assigned patients and keeping STDIO (OQ-61 to 64), approved the plan with OQ-65 to 68 and asked to build 10A.
 32. Built 10A.
 33. Owner approved recreating the database volume. Reloaded it and checked 10A with Claude Code.
+34. Owner accepted milestone 10A and asked for it to be committed.
 
 ## Repository state
 
 - Branch `develop`, with remote `origin`.
-- Milestones 3 to 8 are pushed. Milestone 9 and the visual tracker are committed but **not pushed**, so the remote still tracks `.env`.
+- Milestones 3 to 8 are pushed. Milestone 9, the visual tracker and milestone 10A are committed but **not pushed**, so the remote still tracks `.env`.
 - `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
 - `.env` was committed in `a0a29b8` and pushed. It is now untracked with new passwords; the old ones remain in history. Pulling the untracking commit deletes `.env` on other machines, and they need a new volume if their passwords change.
 - The current machine is macOS with SDKMAN (`sdk env`). Its database holds the `small` dataset.
@@ -74,7 +75,7 @@ Last updated: 2026-12-01
 | `persistence/repository/Jdbc{Assignment,AccessAudit}Repository` | Their SQL |
 | `loader/scenario/DemoAssignments` | Demonstration users |
 
-Differences from the plan: the new value types are in `domain.access` instead of `application.repository`, because `persistence` and `application` both need them. Results in architecture section 2.11. Not committed.
+Differences from the plan: the new value types are in `domain.access` instead of `application.repository`, because `persistence` and `application` both need them. Results in architecture section 2.11.
 
 ## What milestone 9 added
 

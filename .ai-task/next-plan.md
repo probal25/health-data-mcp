@@ -1,15 +1,4 @@
-# Next Plan: Review 10A, then Milestone 10B
-
-## Now: finish milestone 10A
-
-| Step | State |
-|---|---|
-| Build and tests | Done: 543 tests passed (architecture section 2.11) |
-| Recreate this project's database volume, migrate, load | Done, with the owner's approval |
-| Claude Code over STDIO: one known and one unknown patient, then read the audit log | Done: as expected |
-| Owner review and acceptance | Waiting; commit only when asked |
-
-## Then: milestone 10B, HTTP, sign-in and rate limiting
+# Next Plan: Milestone 10B, HTTP, Sign-In and Rate Limiting
 
 **Status: outline. Confirm with the owner before starting.**
 
