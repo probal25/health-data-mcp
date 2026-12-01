@@ -1,6 +1,9 @@
 spring:
   application:
     name: health-data-mcp
+  main:
+    # Only the http profile starts a web server.
+    web-application-type: none
   config:
     # Reads the same .env file as Docker Compose when run from the project root.
     import: "optional:file:.env[.properties]"
@@ -21,5 +24,15 @@ spring:
   ai:
     mcp:
       server:
-        # Only the stdio profile serves MCP, see application-stdio.yaml.
+        # Only the stdio and http profiles serve MCP.
         enabled: false
+        # Serves protocol revision 2026-07-28 only.
+        protocol: MODERN
+        name: health-data-mcp
+        version: "@project.version@"
+        instructions: >-
+          Read-only access to synthetic healthcare data. All people and events are invented.
+        capabilities:
+          resource: false
+          prompt: false
+          completion: false

@@ -151,29 +151,27 @@
         <li><span class="table-name"><code>access_audit</code></span> one entry for each access decision</li>
     </ul>
 
-    <h2>7. Target after milestone 10B <span class="badge proposed">Proposed</span></h2>
-    <p>A draft from the roadmap. The plan may change it, including whether the local STDIO route stays.</p>
+    <h2>7. Over HTTP with sign-in <span class="badge next">In review</span></h2>
+    <p>The <code>http</code> profile, on your own machine. STDIO in section 1 is unchanged.</p>
     <div class="flow">
-        <div class="node"><b>MCP client</b><small>Claude Code or another client</small></div>
-        <div class="arrow both">obtains a token</div>
-        <div class="node proposed"><b>Identity provider</b><small>New; which one is undecided</small></div>
-        <div class="arrow both">then the client calls the server: Streamable HTTP with the token</div>
+        <div class="node"><b>Claude Code</b><small>Public client, no secret</small></div>
+        <div class="arrow both">browser sign-in with PKCE, returns a token for 1 hour</div>
+        <div class="node next"><b>auth-server, <code>localhost:9000</code></b><small>Separate application with three demonstration users</small></div>
+        <div class="arrow both">then Claude Code calls the server: Streamable HTTP with the token</div>
         <div class="group">
-            <p class="title">Health Data MCP Server</p>
+            <p class="title">Health Data MCP Server, <code>localhost:8090/mcp</code></p>
             <div class="flow">
-                <div class="node proposed"><b>HTTP transport, authentication, rate limit</b><small>New: who is calling?</small></div>
+                <div class="node next"><b>mcp.http</b><small>Checks the token (keys fetched from auth-server), refuses browser origins, limits tool calls</small></div>
                 <div class="arrow both">identified caller</div>
-                <div class="node"><b>mcp tools</b><small>Existing</small></div>
-                <div class="arrow both">caller and domain values</div>
-                <div class="node"><b>application services</b><small>Existing</small></div>
+                <div class="node"><b>mcp tools and application services</b><small>The same as over STDIO</small></div>
                 <div class="arrow both">may this caller read this patient?</div>
                 <div class="node"><b>Assigned-patient policy and audit log</b><small>Built in 10A</small></div>
                 <div class="arrow both">repository interfaces</div>
-                <div class="node"><b>persistence</b><small>Existing</small></div>
+                <div class="node"><b>persistence</b><small>SQL</small></div>
             </div>
         </div>
-        <div class="arrow both">SQL: read clinical data, add audit entries</div>
-        <div class="node"><b>PostgreSQL</b><small>Access tables added in 10A</small></div>
+        <div class="arrow both">SQL: read clinical data and assignments, add audit entries</div>
+        <div class="node"><b>PostgreSQL</b></div>
     </div>
 </main>
 <footer>

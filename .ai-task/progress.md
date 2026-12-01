@@ -16,7 +16,7 @@ Last updated: 2026-12-01
 | 8. Initial tools | Reviewed and accepted by the owner on 2026-12-01 |
 | 9. Connect Claude Code | Reviewed and accepted by the owner on 2026-12-01 |
 | 10A. Access rules and audit | Reviewed and accepted by the owner on 2026-12-01 |
-| 10B. HTTP, sign-in, rate limiting | **Next**: outline approved with the milestone 10 plan; to be confirmed before it starts |
+| 10B. HTTP, sign-in, rate limiting | Built on 2026-12-01; **awaiting review** |
 | 11 | Not started |
 
 ## History
@@ -55,6 +55,9 @@ Last updated: 2026-12-01
 32. Built 10A.
 33. Owner approved recreating the database volume. Reloaded it and checked 10A with Claude Code.
 34. Owner accepted milestone 10A and asked for it to be committed.
+35. Owner approved the 10B suggestions (OQ-69 to 72) and asked for the trial. It passed; the throwaway apps stayed outside the project.
+36. Owner asked to build 10B, agreeing that the rate limit counts tool calls only (OQ-73) and that demonstration passwords are added to `.env`.
+37. Built 10B and checked it with Claude Code. Not committed.
 
 ## Repository state
 
@@ -64,6 +67,17 @@ Last updated: 2026-12-01
 - `.env` was committed in `a0a29b8` and pushed. It is now untracked with new passwords; the old ones remain in history. Pulling the untracking commit deletes `.env` on other machines, and they need a new volume if their passwords change.
 - The current machine is macOS with SDKMAN (`sdk env`). Its database holds the `small` dataset.
 - On the Windows machine used for milestone 5, `JAVA_HOME` did not point to Java 21; `C:\Program Files\Java\jdk-21` was used.
+
+## What milestone 10B added
+
+| Path | Purpose |
+|---|---|
+| `auth-server/` | Local sign-in server (separate Maven project) |
+| `mcp/http/`, `application-http.yaml` | Token checks, caller, rate limit, refusal log |
+| `mcp/{ProfileCombinationCheck,input/LocalToolCaller}` | Profile rules; the STDIO caller |
+| `mcp/claude-code-http.json` | Client configuration |
+
+`.env` now holds three `AUTH_CLINICIAN_*_PASSWORD` values, added with the owner's permission. Results in architecture section 2.13.
 
 ## What milestone 10A added
 
@@ -145,6 +159,8 @@ The sub-package layout is approved (architecture section 3.6).
 - The query plan data was enlarged to 10,000 admissions. At 2,000 PostgreSQL scanned the whole table. No index was added.
 
 ## Last verification
+
+2026-12-01 (milestone 10B): `./mvnw clean verify` passed 604 tests and `./mvnw -f auth-server/pom.xml clean verify` 12; Claude Code over HTTP and STDIO behaved as expected.
 
 2026-12-01 (milestone 10A): `./mvnw clean verify` passed 543 tests. With the owner's approval the database volume was recreated, migrated and loaded; two Claude Code sessions left the expected audit entries.
 

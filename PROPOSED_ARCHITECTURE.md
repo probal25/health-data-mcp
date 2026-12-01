@@ -4,7 +4,7 @@
 |---|---|
 | **Document status** | Schema design, project setup, migration, retrieval and synthetic data decisions approved on 2026-11-30; other areas awaiting review |
 | **Date** | 2026-12-01 |
-| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented and accepted on 2026-12-01. |
+| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented and accepted on 2026-12-01. Milestone 10B (sign-in over HTTP) implemented on 2026-12-01, awaiting review. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -278,11 +278,62 @@ Limitations:
 - Calls rejected as invalid input, `check_health` and `list_lab_tests` are not audited (`OQ-67`).
 - Anyone holding the application database password could add false audit entries.
 
+### 2.12 Milestone 10B trial (2026-12-01)
+
+Two throwaway applications outside the project: Spring Authorization Server on `localhost:9000` and an MCP server with one tool on `localhost:8090`, on Spring Boot 4.2.0, Spring Security 7.2.0 and Spring AI 2.1.0. Claude Code 2.1.333.
+
+| Check | Result |
+|---|---|
+| `claude mcp login --no-browser` with a pre-registered public client; sign-in form driven by a script | Authenticated; PKCE `S256`, redirect `http://localhost:8765/callback`, scope from the metadata, `resource` sent twice |
+| A tool call after sign-in, with a committed-style configuration file (client ID and callback port, no secret) | Revision 2026-07-28 over Streamable HTTP; the tool saw the signed-in user |
+| Where the tool runs | On the request thread, so the security context is available |
+| No token, altered signature | 401; the challenge names the protected resource metadata, which Spring Security serves without custom filters |
+| Token without the scope | 403 `insufficient_scope` |
+| Any `Origin` header | 403 |
+| Unregistered scope or redirect port, no PKCE | Refused, no token |
+
+Findings for the design:
+
+- No refresh token is issued to the public client, so the user signs in again when a token expires.
+- The sign-in server ignores `resource`: a request naming another resource still gave a token for the fixed audience. 10B must refuse it.
+- After a sign-in server restart, an old token was still accepted until the MCP server fetched the new keys.
+- No `iss` is returned with the authorization code (a "should" of the specification); Claude Code accepted this.
+- The server metadata does not list the `none` token authentication method; Claude Code worked regardless.
+- Before its first tool call, Claude Code sends several other requests, including `subscriptions/listen`.
+
+Not tried: a real browser, behaviour when a token expires, the `stdio` profile with the web starter on the class path, and the project's own services over HTTP.
+
+### 2.13 Milestone 10B results (2026-12-01)
+
+| Check | Result |
+|---|---|
+| `./mvnw clean verify` on Java 21 | Passed: 604 tests |
+| `./mvnw -f auth-server/pom.xml clean verify` | Passed: 12 tests |
+| Over HTTP with signed test tokens | Refused without a valid token, scope or matching audience and issuer, and with any `Origin`; each user read only assigned patients; each decision named the signed-in user; the rate limit applied per user to tool calls |
+| Deliberate fault: audience check removed | Tests failed |
+| Deliberate fault: rate limit disabled | Tests failed |
+| Real sign-in server and packaged jar; `claude mcp login --no-browser` as `clinician-a` with a script filling the form; three questions | An assigned patient was summarised; a patient of another user was not found by search and refused by ID; the audit log named `clinician-a` |
+| STDIO, default and `migrate` profiles with the web libraries added | STDIO answered through Claude Code; no web server started in the other profiles; no process remained |
+
+How it works:
+
+- `auth-server/` is a separate Maven project on `localhost:9000`: one public client with PKCE, three demonstration users with passwords from `.env`, tokens for one audience lasting 1 hour, and a refusal of any other `resource`.
+- The `http` profile serves `localhost:8090/mcp`. Spring Security checks every request; `mcp.http` supplies the caller from the token, limits tool calls and logs refusals.
+- Only the `http` profile starts a web server. It cannot be combined with `stdio`, `migrate` or `load`.
+
+Limitations and deviations:
+
+- Local use only: plain HTTP, although the specification requires HTTPS for sign-in endpoints. No `iss` is returned with the authorization code.
+- No refresh token: the user signs in again each hour. Tokens cannot be revoked; after a sign-in server restart an old token works until the MCP server fetches the new keys.
+- The sign-in server has no limit on failed password attempts.
+- The rate limit is in memory, for one server (`OQ-71`). `check_health` and `list_lab_tests` count towards it.
+- Not tried: a real browser sign-in, an expired token in Claude Code, how Claude Code reacts to the rate limit, and Windows.
+
 ---
 
 ## 3. System Architecture
 
-**Status:** the layering principles are **Approved**. Protocol revision 2026-07-28 is **Approved** and has been tested (section 2.8). The module layout (section 3.6) is **Approved**. The transport is STDIO for now (**Approved**, `OQ-4`).
+**Status:** the layering principles are **Approved**. Protocol revision 2026-07-28 is **Approved** and has been tested (section 2.8). The module layout (section 3.6) is **Approved**. The transports are STDIO and, in the `http` profile, Streamable HTTP (**Approved**, `OQ-4`, `OQ-64`).
 
 ### 3.1 Architecture diagram
 
@@ -405,7 +456,7 @@ These are packages under `ws.probal.healthdata` in one Maven module. An ArchUnit
 | `domain` | `patient`, `encounter`, `diagnosis`, `lab`, `medication`, `query`, `access` | Healthcare subject; `query` holds request values, `access` the words of access control (milestone 10A) |
 | `application` | `service`, `access`, `repository`, `result`, `config` | Role |
 | `persistence` | `repository`, `health` | Role |
-| `mcp` | `tool`, `response`, `input`, `error`, `stdio` | Role (approved with the milestone 7 and 8 plans) |
+| `mcp` | `tool`, `response`, `input`, `error`, `stdio`, `http` | Role (approved with the milestone 7, 8 and 10 plans) |
 | `loader` | `catalog`, `model`, `scenario`, `generator`, `writer`, `run` | Step of a load |
 
 Additional rules, also tested: `persistence` uses only `application.repository` from the application; `application.access` does not depend on `application.service`; `mcp` may not use repositories, so it cannot skip the access check.
@@ -965,14 +1016,14 @@ Added by `V5__access_control.sql`. They are not clinical data.
 | `search_patients` (`OQ-1`, `OQ-47`) | `mrn`, or `familyName` with `dateOfBirth`; exact matches, family name ignoring case | At most 10 patients the caller may read: identifier, MRN, name, birth date, sex at birth; flagged if truncated |
 | `list_lab_tests` (`OQ-48`) | None | The test catalog (LOINC code and name), at most 100; no patient data |
 
-### 7.1 Rules for all tools (**Approved**, rate limiting deferred)
+### 7.1 Rules for all tools (**Approved**)
 
 - Read-only. No general "run SQL" tool.
 - Authorize the caller for the patient before reading clinical data.
 - Bound every list with a maximum size, and say when results are truncated.
 - Return codes with descriptions, values with units, status and clinical timestamps with time zone.
 - Distinguish "no records" from an error. For "does not exist" and "not allowed", return the same message.
-- Rate limit calls and sanitize output. The MCP specification requires servers to validate inputs, control access, rate limit and sanitize outputs. **Known gap:** there is no rate limiting until milestone 10 (`OQ-50`), acceptable only while the server is local and the data synthetic.
+- Rate limit calls and sanitize output. The MCP specification requires servers to validate inputs, control access, rate limit and sanitize outputs. Over HTTP each user's tool calls are limited (`OQ-71`, `OQ-73`). STDIO, a local process of one user, has no rate limit.
 - Encounter `reason` is cut at 500 characters in the tool layer, and the response says so (`OQ-49`).
 
 `patientId` is the internal numeric identifier (**Approved**, `OQ-13`).
@@ -1079,7 +1130,7 @@ Conceptual output (the response records in `mcp.response` define the exact shape
 | Access mode | Read-only retrieval | **Approved** |
 | Database privilege | Application role limited to reading clinical tables and assignments, and adding audit entries | **Approved** |
 | Minimization | No national identifiers, addresses, phone numbers, email or clinical notes | **Approved** |
-| Authentication | None over STDIO, local use only; added with HTTP at milestone 10 | **Approved** (`OQ-4`) |
+| Authentication | None over STDIO, local use only; over HTTP an access token from the local sign-in server | **Approved** (`OQ-4`, `OQ-62`) |
 | Authorization | One service-layer check: may this caller read this patient? Over STDIO the local developer reads everything; in the `http` profile only assigned patients | **Approved** (`OQ-18`, `OQ-63`, `OQ-64`) |
 | Input validation | Strict types, formats and limits; parameterized queries | Proposed |
 | Errors | Generic messages with a correlation identifier; no SQL, stack traces or hints about other patients | Proposed |
@@ -1401,6 +1452,11 @@ Approved with the milestone 8 plan:
 | OQ-66 | The audit entry cannot be written | The request fails | Return data and log a warning | |
 | OQ-67 | What is audited? | Every patient access decision and search, over every route; not the health check or test list | HTTP only | Refused sign-ins must be queryable |
 | OQ-68 | Who creates demonstration assignments? | The loader | A migration | |
+| OQ-69 | Token lifetime (10B) | 1 hour | Longer lifetime | Hourly sign-in is too disruptive |
+| OQ-70 | Signing keys (10B) | Generated when the sign-in server starts | A stored key | Tokens must survive a restart |
+| OQ-71 | Rate limit (10B) | 60 requests a minute for each caller, in memory | A library or shared store | More than one server instance |
+| OQ-72 | Oversized-number errors in 10B (`OQ-53`) | Stay accepted | Wrap the tool specifications | The server leaves the developer machine |
+| OQ-73 | What counts towards the rate limit? | Tool calls only | Every request | Other requests are abused |
 
 ### 12.10 Pending
 
@@ -1412,7 +1468,7 @@ Approved with the milestone 8 plan:
 
 ## 13. Implementation Roadmap
 
-**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 9 and 10A are accepted (sections 2.4 to 2.11). 10B and 11 have not started.
+**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 9 and 10A are accepted (sections 2.4 to 2.11). 10B is built and awaits review (section 2.13); 11 has not started.
 
 > **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
 
@@ -1431,7 +1487,7 @@ Approved with the milestone 8 plan:
 | 10B | **Sign-in over HTTP:** known callers | Streamable HTTP, Spring Authorization Server, rate limiting | OAuth concepts, Spring Security, threat modelling | Matrix passes over HTTP; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 
-**Next step:** confirm the plan for milestone 10B. Implementation waits for your approval.
+**Next step:** review milestone 10B, including a sign-in in a browser.
 
 ---
 

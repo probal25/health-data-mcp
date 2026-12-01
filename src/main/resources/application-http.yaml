@@ -1,0 +1,29 @@
+# Serves MCP over Streamable HTTP to signed-in users, on this machine only:
+#   ./mvnw spring-boot:run -Dspring-boot.run.profiles=http
+# Tokens come from auth-server. Plain HTTP is acceptable only on the local machine.
+server:
+  address: 127.0.0.1
+  port: 8090
+
+spring:
+  main:
+    web-application-type: servlet
+  ai:
+    mcp:
+      server:
+        enabled: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${healthdata.http.issuer}
+          # A token made for another server is refused.
+          audiences: ${healthdata.http.resource}
+
+healthdata:
+  http:
+    issuer: http://localhost:9000
+    # The public address of this server, as clients and tokens name it.
+    resource: http://localhost:8090/mcp
+    # For each signed-in user, in any 60 seconds.
+    tool-calls-per-minute: 60

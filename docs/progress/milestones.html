@@ -117,13 +117,13 @@
     </section>
 
     <section class="card milestone next" id="m10b">
-        <h2>10B. Sign-in over HTTP <span class="badge next">Next</span></h2>
-        <p><strong>Outline only; confirmed before it starts.</strong></p>
+        <h2>10B. Sign-in over HTTP <span class="badge next">In review</span></h2>
         <dl>
             <dt>Objective</dt><dd>Known callers.</dd>
-            <dt>Draft scope</dt><dd>A trial first; Spring Authorization Server; Streamable HTTP with token checks; rate limiting.</dd>
-            <dt>Done when</dt><dd>The matrix passes over HTTP; unauthorized access is refused and logged.</dd>
-            <dt>To settle</dt><dd>Token lifetime and signing keys, rate limit value, <code>OQ-53</code>.</dd>
+            <dt>Delivered</dt><dd>A local sign-in server, the <code>http</code> profile with token checks, the caller taken from the token, a rate limit and a Claude Code configuration.</dd>
+            <dt>Checked by</dt><dd>616 tests; Claude Code signed in as <code>clinician-a</code> through a script and read only assigned patients. Awaiting acceptance.</dd>
+            <dt>Limitation</dt><dd>Local only, over plain HTTP. Sign in again each hour; tokens cannot be revoked. No limit on wrong passwords.</dd>
+            <dt>Not tried</dt><dd>A sign-in in a real browser, token expiry in Claude Code, Windows.</dd>
         </dl>
     </section>
 

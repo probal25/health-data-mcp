@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "health-data-http": {
+      "type": "http",
+      "url": "http://localhost:8090/mcp",
+      "oauth": {
+        "clientId": "claude-code",
+        "callbackPort": 8765
+      }
+    }
+  }
+}

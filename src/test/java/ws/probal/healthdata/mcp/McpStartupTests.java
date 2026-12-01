@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.web.server.context.WebServerApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -23,7 +24,7 @@ import ws.probal.healthdata.HealthDataMcpApplication;
 import ws.probal.healthdata.support.DatabaseTest;
 import ws.probal.healthdata.support.TestPostgres;
 
-/** Which profiles serve MCP. The {@code stdio} profile itself is tested as a process. */
+/** Which profiles serve MCP. The {@code stdio} and {@code http} servers have their own tests. */
 @Testcontainers
 class McpStartupTests {
 
@@ -35,12 +36,15 @@ class McpStartupTests {
         try (ConfigurableApplicationContext context = start()) {
             assertThat(context.getBeanNamesForType(McpServer.class)).isEmpty();
             assertThat(context.getBeanNamesForType(StdioMcpTransport.class)).isEmpty();
+            // Nor a web server: only the http profile listens on the network.
+            assertThat(context).isNotInstanceOf(WebServerApplicationContext.class);
         }
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"stdio,migrate", "stdio,load", "load,stdio"})
-    void stdioIsRefusedWithAProfileThatChangesTheDatabase(String profiles) throws SQLException {
+    @ValueSource(strings = {"stdio,migrate", "stdio,load", "load,stdio", "http,migrate",
+            "http,load", "stdio,http"})
+    void unsafeProfileCombinationsAreRefused(String profiles) throws SQLException {
         assertThatThrownBy(() -> start("--spring.profiles.active=" + profiles))
                 .hasStackTraceContaining("cannot be combined");
 

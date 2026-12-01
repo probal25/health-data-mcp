@@ -117,7 +117,8 @@ The repository interfaces belong to `application` because the services decide wh
 
 ### `mcp`: the protocol adapter
 
-Tools only translate requests and results. `stdio` manages the process in the `stdio` profile.
+Tools only translate requests and results. `stdio` manages the process in the `stdio` profile, and
+`http` secures the `http` profile.
 
 | Package | File | Purpose |
 |---|---|---|
@@ -132,11 +133,17 @@ Tools only translate requests and results. `stdio` manages the process in the `s
 | `response` | `PatientSearchResponse`, `PatientSummaryResponse` | Responses of the patient tools |
 | | `AdmissionHistoryResponse`, `DiagnosisHistoryResponse`, `LabResultsResponse`, `MedicationHistoryResponse`, `LabTestListResponse` | Responses of the other tools, with their notices |
 | | `PatientInfo`, `EncounterEntry`, `AdmissionEntry`, `DiagnosisEntry`, `LabResultEntry`, `LabTestInfo`, `MedicationOrderEntry` | One item of a response; `EncounterEntry` cuts long free text |
-| `input` | `ToolCaller` | Who is calling |
+| (root) | `ProfileCombinationCheck` | Refuses profiles that must not run together |
+| `input` | `ToolCaller` | Interface: who is calling |
+| | `LocalToolCaller` | The local developer; every profile except `http` |
 | | `DateInputs` | Reads date arguments |
 | `error` | `ToolErrorBoundary` | Turns failures into safe messages and logs unexpected ones |
 | | `ToolFailure` | A failed call, as shown to the client |
-| `stdio` | `StdioConfiguration` | Replaces the transport and refuses unsafe profile combinations |
+| `http` | `HttpSecurityConfiguration`, `HttpProperties` | Token checks, sign-in metadata and the rate limit |
+| | `TokenToolCaller` | The signed-in user, from the token |
+| | `ToolCallRateLimitFilter`, `SlidingWindowLimiter` | Tool calls per user in any 60 seconds |
+| | `RefusedRequestLog` | Logs refused requests without tokens |
+| `stdio` | `StdioConfiguration` | Replaces the transport |
 | | `StdioSessionLifecycle` | Keeps the process running until input ends, then closes the application |
 | | `EndOfInputStream` | Signals the end of standard input |
 
@@ -177,6 +184,21 @@ and hands it to `writer`.
 | | `SyntheticDataLoader` | One transaction into an empty database |
 | | `DatabaseNotEmptyException` | A load was refused |
 
+## Sign-in server (`auth-server/`)
+
+A separate Maven project, used only for local sign-in. Paths are below
+`auth-server/src/main/java/ws/probal/healthdata/auth/`; client and token settings are in its
+`application.yaml`.
+
+| File | Purpose |
+|---|---|
+| `AuthServerApplication`, `AuthProperties` | Starts the server; its users and the MCP address |
+| `DemoUsersConfiguration` | Demonstration users with hashed passwords from `.env` |
+| `TokenAudienceConfiguration` | Every token is for the MCP server |
+| `ResourceIndicatorFilter` | Refuses a request for a token for another server |
+
+Its tests, `SignInTests` and `DemoUsersTests`, run with `./mvnw -f auth-server/pom.xml verify`.
+
 ## Configuration and database
 
 | Path | Purpose |
@@ -185,6 +207,7 @@ and hands it to `writer`.
 | `compose.yaml` | Local PostgreSQL |
 | `.env.example` | Template for local passwords; the `.env` copy is ignored by Git |
 | `mcp/claude-code.json` | Starts the packaged server from Claude Code |
+| `mcp/claude-code-http.json` | Connects Claude Code to the HTTP server; no secret |
 | `EXAMPLE_QUESTIONS.md` | Questions with expected tool calls and answers, and the results of checking them |
 | `docs/progress/index.html` | Visual tracker: status, current work and finished product |
 | `docs/progress/architecture.html` | Diagrams of how the parts communicate |
@@ -195,6 +218,7 @@ and hands it to `writer`.
 | `src/main/resources/application-migrate.yaml` | `migrate` profile: run Flyway as the owner |
 | `src/main/resources/application-load.yaml` | `load` profile: connect as the loader role |
 | `src/main/resources/application-stdio.yaml` | `stdio` profile: serve MCP over standard input and output |
+| `src/main/resources/application-http.yaml` | `http` profile: serve MCP over HTTP to signed-in users |
 | `src/main/resources/logback-spring.xml` | Console logging; on standard error in the `stdio` profile |
 | `src/main/resources/db/migration/V1__tables.sql` | Tables, keys and row rules |
 | `.../V2__indexes_and_exclusion.sql` | Indexes and the inpatient overlap rule |
@@ -212,12 +236,16 @@ Paths are below `src/test/java/ws/probal/healthdata/`.
 | | `DatabaseTest` | Base class: migrated, empty database and row builders |
 | | `RetrievalTest` | Base class: the application on that database, reading as the app role |
 | | `SyntheticData` | Builds and loads the synthetic dataset |
+| | `HttpServerTest`, `TestIssuer` | The application over HTTP, trusting tokens signed by the test |
 | | `ServerCommand`, `RunningServer` | Start the server as a separate process |
 | `mcp` | `McpProtocolTests` | The MCP SDK client discovers, lists and calls |
 | | `StdioProcessTests` | Clean standard output, and when the process ends |
 | | `ToolCallTests` | Every tool on the synthetic dataset, and rejected calls |
 | | `DatabaseOutageTests` | A stopped database is reported without details |
-| | `McpStartupTests` | Only the `stdio` profile serves MCP |
+| | `McpStartupTests` | The default profile serves nothing; unsafe profile combinations are refused |
+| `mcp.http` | `HttpAccessTests` | Token checks, `Origin`, and the access matrix over HTTP |
+| | `HttpRateLimitTests`, `SlidingWindowLimiterTests` | The rate limit |
+| | `TokenToolCallerTests` | The caller comes from a verified token or not at all |
 | `mcp.tool` | `HealthToolTests`, `LabResultToolTests`, `ClinicalToolTests` | Argument and response mapping |
 | `mcp.input` | `DateInputsTests` | Accepted and rejected dates |
 | `mcp.response` | `EncounterEntryTests` | The free-text length limit |

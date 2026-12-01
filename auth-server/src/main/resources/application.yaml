@@ -1,0 +1,39 @@
+# Local demonstration only: plain HTTP on this machine, invented users, synthetic data.
+# Signing keys are generated at start, so a restart makes new ones.
+server:
+  address: 127.0.0.1
+  port: 9000
+
+spring:
+  application:
+    name: health-data-auth
+  config:
+    # The passwords come from the .env file of the project, wherever the server is started.
+    import: "optional:file:.env[.properties],optional:file:../.env[.properties]"
+  security:
+    oauth2:
+      authorizationserver:
+        issuer: http://localhost:9000
+        client:
+          claude-code:
+            registration:
+              client-id: claude-code
+              # A public client: it has no secret and must use PKCE.
+              client-authentication-methods: ["none"]
+              authorization-grant-types: ["authorization_code"]
+              redirect-uris: ["http://localhost:8765/callback"]
+              scopes: ["health.read"]
+            require-proof-key: true
+            require-authorization-consent: false
+            token:
+              access-token-time-to-live: 1h
+
+healthdata:
+  auth:
+    # The only server tokens are issued for. It becomes the audience of every token.
+    resource: http://localhost:8090/mcp
+    # The user names match the patient assignments the data loader writes.
+    users:
+      clinician-a: ${AUTH_CLINICIAN_A_PASSWORD:}
+      clinician-b: ${AUTH_CLINICIAN_B_PASSWORD:}
+      clinician-none: ${AUTH_CLINICIAN_NONE_PASSWORD:}

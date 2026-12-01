@@ -130,6 +130,16 @@ class ArchitectureTests {
                 .check(CLASSES);
     }
 
+    /** Who is signed in is a matter of the entry point; services see only a caller. */
+    @Test
+    void webAndSecurityTypesStayInTheMcpPackage() {
+        noClasses().that().resideOutsideOfPackage(MCP)
+                .should().dependOnClassesThat()
+                .resideInAnyPackage("org.springframework.security..", "jakarta.servlet..",
+                        "org.springframework.web..")
+                .check(CLASSES);
+    }
+
     @Test
     void mcpTypesStayInTheMcpPackage() {
         noClasses().that().resideOutsideOfPackage(MCP)

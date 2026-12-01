@@ -5,9 +5,10 @@ Design: [PROPOSED_ARCHITECTURE.md](PROPOSED_ARCHITECTURE.md).
 Purpose of each package and file: [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 Visual progress tracker: open [docs/progress/index.html](docs/progress/index.html) in a browser.
 
-Current stage: milestone 10A (access rules and audit). Eight read-only MCP tools retrieve the synthetic data.
+Current stage: milestone 10B (sign-in over HTTP), awaiting review. Eight read-only MCP tools retrieve the synthetic data.
 
-Over STDIO the local developer can read every synthetic patient. Keep the application local.
+Over STDIO the local developer can read every synthetic patient. Over HTTP a signed-in user reads only
+assigned patients. Both are for use on one machine only.
 
 ## Requirements
 
@@ -21,7 +22,7 @@ Maven is provided by the wrapper (`./mvnw`).
 Run all commands from the project root.
 
 ```sh
-cp -n .env.example .env     # then set the four local passwords in .env
+cp -n .env.example .env     # then set the local passwords in .env
 sdk env                     # select Java 21
 docker compose up -d --wait # start PostgreSQL 18 on localhost:5434
 ./mvnw verify               # build and test (tests start their own database)
@@ -39,7 +40,7 @@ The other commands in this file are for a Unix shell. In PowerShell use `.\mvnw.
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-notepad .env                # set the four local passwords
+notepad .env                # set the local passwords
 docker compose up -d --wait
 .\mvnw.cmd verify
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=migrate"
@@ -112,6 +113,50 @@ Lists are newest first, except the patient search and the test list, which are o
 - On Windows a running server locks the jar; disconnect the client before rebuilding.
 - `stdio` cannot be combined with the `migrate` or `load` profile.
 
+## MCP over HTTP with sign-in
+
+The `http` profile serves the same tools on `http://localhost:8090/mcp` to signed-in users.
+`auth-server/` is a small separate application on `localhost:9000` that signs them in.
+
+1. Set the three `AUTH_..._PASSWORD` values in `.env` (see `.env.example`).
+2. The database must be migrated and loaded. Build: `./mvnw package`.
+3. Start the sign-in server, and in a second terminal the MCP server, both from the project root:
+
+```sh
+./mvnw -f auth-server/pom.xml spring-boot:run
+```
+
+```sh
+"$JAVA_HOME/bin/java" -jar target/health-data-mcp-0.1.0-SNAPSHOT.jar --spring.profiles.active=http
+```
+
+4. Register the server with Claude Code once, and sign in. A browser opens; use a user below.
+
+```sh
+claude mcp add --transport http --client-id claude-code --callback-port 8765 \
+  health-data-http http://localhost:8090/mcp
+claude mcp login health-data-http
+```
+
+5. Ask, using only this server:
+
+```sh
+claude --strict-mcp-config --mcp-config mcp/claude-code-http.json
+```
+
+| User | Password in `.env` | May read |
+|---|---|---|
+| `clinician-a` | `AUTH_CLINICIAN_A_PASSWORD` | `SYN-000001` to `SYN-000008` |
+| `clinician-b` | `AUTH_CLINICIAN_B_PASSWORD` | `SYN-000009` to `SYN-000015` |
+| `clinician-none` | `AUTH_CLINICIAN_NONE_PASSWORD` | Nobody |
+
+- A sign-in lasts 1 hour. Then run `claude mcp login health-data-http` again.
+- To change user, run `claude mcp logout health-data-http` and restart the sign-in server, because the
+  browser may still be signed in there. Then log in again.
+- A user may make 60 tool calls in any 60 seconds; more are refused with status 429.
+- Refused requests are logged by the MCP server; refused patient access is in the audit log.
+- To remove the registration: `claude mcp remove health-data-http`.
+
 ## Database roles
 
 | Role | Used by | Can |
@@ -128,7 +173,7 @@ Lists are newest first, except the patient search and the test list, which are o
 | Profile | Who may read which patient |
 |---|---|
 | Every profile except `http` | The caller reads every patient (`local-developer` over STDIO) |
-| `http` | Only assigned patients. This profile has no network transport yet (milestone 10B) |
+| `http` | Only assigned patients, for the signed-in user |
 
 The loader assigns `SYN-000001` to `SYN-000008` to `clinician-a`, `SYN-000009` to `SYN-000015` to
 `clinician-b`, and nothing to `clinician-none`.
