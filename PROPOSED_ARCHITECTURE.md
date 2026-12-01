@@ -4,7 +4,7 @@
 |---|---|
 | **Document status** | The decisions in section 12 are approved (2026-11-30 and 2026-12-01). Anything still marked Proposed is not confirmed |
 | **Date** | 2026-12-01 |
-| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented and accepted on 2026-12-01. Milestone 10B (sign-in over HTTP) implemented and accepted on 2026-12-01. Milestone 11 (testing and documentation) implemented on 2026-12-01, awaiting review. |
+| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented and accepted on 2026-12-01. Milestone 10B (sign-in over HTTP) implemented and accepted on 2026-12-01. Milestone 11 (testing and documentation) implemented and accepted on 2026-12-01. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -1535,7 +1535,7 @@ No open question.
 
 ## 13. Implementation Roadmap
 
-**Status:** **Approved** (`OQ-80`). The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 9, 10A and 10B are accepted (sections 2.4 to 2.13). 11 is built and awaits review (section 2.14).
+**Status:** **Approved** (`OQ-80`). The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 9, 10A, 10B and 11 are accepted (sections 2.4 to 2.14).
 
 > **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
 
@@ -1554,7 +1554,7 @@ No open question.
 | 10B | **Sign-in over HTTP:** known callers | Streamable HTTP, Spring Authorization Server, rate limiting | OAuth concepts, Spring Security, threat modelling | Matrix passes over HTTP; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 
-**Next step:** review milestone 11. No later milestone is planned.
+**Next step:** none. All milestones are done; later ideas are in section 10.
 
 ---
 

@@ -156,7 +156,7 @@
     <div class="flow">
         <div class="node"><b>Claude Code</b><small>Public client, no secret</small></div>
         <div class="arrow both">browser sign-in with PKCE, returns a token for 1 hour</div>
-        <div class="node next"><b>auth-server, <code>localhost:9000</code></b><small>Separate application with three demonstration users; locks a user after wrong passwords (milestone 11, in review)</small></div>
+        <div class="node"><b>auth-server, <code>localhost:9000</code></b><small>Separate application with three demonstration users; locks a user after wrong passwords</small></div>
         <div class="arrow both">then Claude Code calls the server: Streamable HTTP with the token</div>
         <div class="group">
             <p class="title">Health Data MCP Server, <code>localhost:8090/mcp</code></p>

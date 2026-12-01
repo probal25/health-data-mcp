@@ -19,13 +19,12 @@
 <main>
     <ul class="legend">
         <li><span class="badge done">Done</span> approved or accepted</li>
-        <li><span class="badge next">In review</span> built, waiting for acceptance</li>
         <li><span class="badge future">Future</span> idea, not committed</li>
     </ul>
 
-    <h2>Progress: 11 of 12 milestones done</h2>
-    <div class="bar" role="img" aria-label="Milestones 1 to 10B done, 11 in review">
-        <span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="next"></span>
+    <h2>Progress: 12 of 12 milestones done</h2>
+    <div class="bar" role="img" aria-label="All milestones, 1 to 11, done">
+        <span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span>
     </div>
     <ol class="roadmap">
         <li><a class="done" href="milestones.html#m1"><strong>1. Domain model</strong><span class="badge done">Done</span></a></li>
@@ -39,18 +38,18 @@
         <li><a class="done" href="milestones.html#m9"><strong>9. Connect Claude Code</strong><span class="badge done">Done</span></a></li>
         <li><a class="done" href="milestones.html#m10a"><strong>10A. Access rules and audit</strong><span class="badge done">Done</span></a></li>
         <li><a class="done" href="milestones.html#m10b"><strong>10B. Sign-in over HTTP</strong><span class="badge done">Done</span></a></li>
-        <li><a class="next" href="milestones.html#m11"><strong>11. Testing and documentation</strong><span class="badge next">In review</span></a></li>
+        <li><a class="done" href="milestones.html#m11"><strong>11. Testing and documentation</strong><span class="badge done">Done</span></a></li>
     </ol>
 
     <h2>What we are doing now</h2>
     <div class="grid">
-        <section class="card next">
-            <h3>In review <span class="badge next">In review</span></h3>
-            <p>Milestone 11: testing and documentation. Built and tested; waiting for acceptance.</p>
+        <section class="card">
+            <h3>In progress</h3>
+            <p>Nothing. 11 was accepted on 2026-12-01.</p>
         </section>
         <section class="card">
             <h3>Up next</h3>
-            <p>Nothing planned. Milestone 11 is the last on the roadmap.</p>
+            <p>Nothing planned. All roadmap milestones are done.</p>
         </section>
         <section class="card">
             <h3>Still open</h3>
@@ -61,10 +60,10 @@
         </section>
     </div>
 
-    <h2>Built today and finished product</h2>
+    <h2>Finished product</h2>
     <div class="grid">
         <section class="card done">
-            <h3>Built today <span class="badge done">Done</span></h3>
+            <h3>Built <span class="badge done">Done</span></h3>
             <ul>
                 <li>Claude Code asks questions on your own machine</li>
                 <li>The server runs as a local process (STDIO), or over HTTP with sign-in on your machine</li>
@@ -73,15 +72,9 @@
                 <li>An audit log of every patient access</li>
                 <li>Over HTTP, signed-in users read only assigned patients; over STDIO the local developer reads everything</li>
                 <li>A limit on tool calls for each signed-in user</li>
-                <li>651 automated tests and 19 example questions</li>
-            </ul>
-        </section>
-        <section class="card next">
-            <h3>Added by milestone 11 <span class="badge next">In review</span></h3>
-            <ul>
-                <li>Tests for database, sign-in server and request failures</li>
                 <li>A lockout after wrong passwords</li>
                 <li>A setup checked from the README alone, on macOS</li>
+                <li>651 automated tests and 19 example questions</li>
             </ul>
         </section>
     </div>

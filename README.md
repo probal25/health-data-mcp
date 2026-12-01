@@ -5,7 +5,7 @@ Design: [PROPOSED_ARCHITECTURE.md](PROPOSED_ARCHITECTURE.md).
 Purpose of each package and file: [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 Visual progress tracker: open [docs/progress/index.html](docs/progress/index.html) in a browser.
 
-Current stage: milestone 11 (testing and documentation), awaiting review. Eight read-only MCP tools retrieve the synthetic data.
+Current stage: all roadmap milestones, 1 to 11, are done. Eight read-only MCP tools retrieve the synthetic data.
 
 Over STDIO the local developer can read every synthetic patient. Over HTTP a signed-in user reads only
 assigned patients. Both are for use on one machine only.

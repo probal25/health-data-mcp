@@ -17,7 +17,7 @@ Last updated: 2026-12-01
 | 9. Connect Claude Code | Reviewed and accepted by the owner on 2026-12-01 |
 | 10A. Access rules and audit | Reviewed and accepted by the owner on 2026-12-01 |
 | 10B. HTTP, sign-in, rate limiting | Reviewed and accepted by the owner on 2026-12-01 |
-| 11. Testing and documentation | Built on 2026-12-01; **awaiting review** |
+| 11. Testing and documentation | Reviewed and accepted by the owner on 2026-12-01 |
 
 ## History
 
@@ -60,12 +60,13 @@ Last updated: 2026-12-01
 37. Built 10B and checked it with Claude Code.
 38. Owner accepted milestone 10B and asked for it to be committed.
 39. Owner asked to plan milestone 11, chose a password lockout (against the recommendation), recording Windows as untested and a fresh setup in an isolated copy, and approved the plan with OQ-60 and OQ-77 to 80.
-40. Built milestone 11. Not committed.
+40. Built milestone 11.
+41. Owner accepted milestone 11 and asked for it to be committed.
 
 ## Repository state
 
 - Branch `develop`, with remote `origin`.
-- Milestones 3 to 8 are pushed. Milestone 9, the visual tracker and milestones 10A and 10B are committed but **not pushed**, so the remote still tracks `.env`.
+- Milestones 3 to 8 are pushed. Milestone 9, the visual tracker and milestones 10A, 10B and 11 are committed but **not pushed**, so the remote still tracks `.env`.
 - `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
 - `.env` was committed in `a0a29b8` and pushed. It is now untracked with new passwords; the old ones remain in history. Pulling the untracking commit deletes `.env` on other machines, and they need a new volume if their passwords change.
 - The current machine is macOS with SDKMAN (`sdk env`). Its database holds the `small` dataset.
