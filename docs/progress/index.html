@@ -19,14 +19,14 @@
 <main>
     <ul class="legend">
         <li><span class="badge done">Done</span> approved or accepted</li>
-        <li><span class="badge next">Next</span> to be planned</li>
+        <li><span class="badge next">In review</span> built, waiting for acceptance</li>
         <li><span class="badge proposed">Proposed</span> on the roadmap, not approved</li>
         <li><span class="badge future">Future</span> idea, not committed</li>
     </ul>
 
-    <h2>Progress: 9 of 11 milestones done</h2>
-    <div class="bar" role="img" aria-label="Milestones 1 to 9 done, 10 next, 11 proposed">
-        <span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="next"></span><span class="proposed"></span>
+    <h2>Progress: 9 of 12 milestones done</h2>
+    <div class="bar" role="img" aria-label="Milestones 1 to 9 done, 10A in review, 10B and 11 proposed">
+        <span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="next"></span><span class="proposed"></span><span class="proposed"></span>
     </div>
     <ol class="roadmap">
         <li><a class="done" href="milestones.html#m1"><strong>1. Domain model</strong><span class="badge done">Done</span></a></li>
@@ -38,25 +38,26 @@
         <li><a class="done" href="milestones.html#m7"><strong>7. MCP server</strong><span class="badge done">Done</span></a></li>
         <li><a class="done" href="milestones.html#m8"><strong>8. Tools</strong><span class="badge done">Done</span></a></li>
         <li><a class="done" href="milestones.html#m9"><strong>9. Connect Claude Code</strong><span class="badge done">Done</span></a></li>
-        <li><a class="next" href="milestones.html#m10"><strong>10. Security and authorization</strong><span class="badge next">Next</span></a></li>
+        <li><a class="next" href="milestones.html#m10a"><strong>10A. Access rules and audit</strong><span class="badge next">In review</span></a></li>
+        <li><a class="proposed" href="milestones.html#m10b"><strong>10B. Sign-in over HTTP</strong><span class="badge proposed">Proposed</span></a></li>
         <li><a class="proposed" href="milestones.html#m11"><strong>11. Testing and documentation</strong><span class="badge proposed">Proposed</span></a></li>
     </ol>
 
     <h2>What we are doing now</h2>
     <div class="grid">
-        <section class="card">
-            <h3>In progress</h3>
-            <p>No milestone is being built. This visual tracker was added after milestone 9.</p>
-        </section>
         <section class="card next">
-            <h3>Up next <span class="badge next">Next</span></h3>
-            <p>Plan milestone 10, security and authorization. Nothing in it is approved yet.</p>
+            <h3>In review <span class="badge next">In review</span></h3>
+            <p>Milestone 10A: who may read which patient, and a record of every access. Built and tested; waiting for acceptance.</p>
+        </section>
+        <section class="card">
+            <h3>Up next</h3>
+            <p>Confirm the plan for 10B: HTTP, sign-in and rate limiting. It starts with a trial.</p>
         </section>
         <section class="card">
             <h3>Still open</h3>
             <ul>
                 <li><code>OQ-60</code>: should records beyond the newest 100 be retrievable? Recommendation: keep the limit for now.</li>
-                <li>Milestone 9 and this tracker are committed but not pushed.</li>
+                <li>Nothing since milestone 8 is pushed.</li>
             </ul>
         </section>
     </div>
@@ -69,18 +70,18 @@
                 <li>Claude Code asks questions on your own machine</li>
                 <li>The server runs as a local process (STDIO)</li>
                 <li>Eight read-only tools</li>
-                <li>PostgreSQL with 9 tables of synthetic data</li>
-                <li>A patient access check that currently <strong>allows everything</strong></li>
-                <li>459 automated tests and 19 example questions</li>
+                <li>PostgreSQL with 9 tables of synthetic data and 2 access tables</li>
+                <li>An audit log of every patient access (in review)</li>
+                <li>An assigned-patient rule, built but <strong>not used over STDIO</strong>: the local developer reads everything</li>
+                <li>543 automated tests and 19 example questions</li>
             </ul>
         </section>
         <section class="card proposed">
-            <h3>Finished product, after milestones 10 and 11 <span class="badge proposed">Proposed</span></h3>
+            <h3>Finished product, after milestones 10B and 11 <span class="badge proposed">Proposed</span></h3>
             <ul>
                 <li>Everything built today, plus:</li>
                 <li>Access over the network (Streamable HTTP) with authentication</li>
-                <li>A rule for which caller may read which patient</li>
-                <li>An audit log of who read what</li>
+                <li>The assigned-patient rule applied to every signed-in caller</li>
                 <li>Rate limiting</li>
                 <li>Gap-filling and failure tests</li>
                 <li>A fresh setup that works from the documents alone</li>

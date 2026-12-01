@@ -78,9 +78,10 @@ class SchemaIntegrityTests extends DatabaseTest {
                 SELECT concat_ws(',', count(*), count(*) FILTER (WHERE confdeltype = 'r'))
                   FROM pg_constraint
                  WHERE contype = 'f' AND connamespace = 'public'::regnamespace
-                """)).isEqualTo("8,8");
+                """)).isEqualTo("9,9");
     }
 
+    /** The audit log is not listed, because the loader has no right to it. */
     @Test
     void onlyTheListedColumnsAreOptional() throws SQLException {
         assertThat(queryString(loader, """

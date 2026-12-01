@@ -5,9 +5,9 @@ Design: [PROPOSED_ARCHITECTURE.md](PROPOSED_ARCHITECTURE.md).
 Purpose of each package and file: [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 Visual progress tracker: open [docs/progress/index.html](docs/progress/index.html) in a browser.
 
-Current stage: milestone 9 (connect Claude Code). Eight read-only MCP tools retrieve the synthetic data.
+Current stage: milestone 10A (access rules and audit), awaiting review. Eight read-only MCP tools retrieve the synthetic data.
 
-The access policy currently allows every caller to read every synthetic patient. Keep the application local.
+Over STDIO the local developer can read every synthetic patient. Keep the application local.
 
 ## Requirements
 
@@ -119,9 +119,30 @@ Lists are newest first, except the patient search and the test list, which are o
 | `DB_USER` (superuser) | Initialisation and manual inspection | Everything |
 | `healthdata_owner` | `migrate` profile | Create and change the schema |
 | `healthdata_loader` | `load` profile | Select, insert, update |
-| `healthdata_app` | The application | Select |
+| `healthdata_app` | The application | Select; add audit entries |
 
 `docker/initdb/01-roles.sql` creates the project roles **only when the database volume is empty**.
+
+## Access and audit
+
+| Profile | Who may read which patient |
+|---|---|
+| Every profile except `http` | The caller reads every patient (`local-developer` over STDIO) |
+| `http` | Only assigned patients. This profile has no network transport yet (milestone 10B) |
+
+The loader assigns `SYN-000001` to `SYN-000008` to `clinician-a`, `SYN-000009` to `SYN-000015` to
+`clinician-b`, and nothing to `clinician-none`.
+
+Every patient access decision and search is written to `access_audit` before data is returned; if
+that fails, the request fails. The application cannot read the log. Read it as the administrator:
+
+```sh
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c \
+  "SELECT occurred_at, caller_id, operation, patient_id, outcome FROM access_audit ORDER BY audit_id DESC LIMIT 20"'
+```
+
+A database created before milestone 10A needs recreating (see "Synthetic data"): migrating adds
+the tables, but only a load writes the assignments.
 
 ## Migrations
 

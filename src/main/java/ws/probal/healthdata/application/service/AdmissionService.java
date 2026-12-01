@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import ws.probal.healthdata.application.access.Caller;
 import ws.probal.healthdata.application.access.PatientAccess;
 import ws.probal.healthdata.application.repository.AdmissionRepository;
+import ws.probal.healthdata.domain.access.Operation;
 import ws.probal.healthdata.domain.encounter.AdmissionRecord;
 import ws.probal.healthdata.domain.query.Bounded;
 import ws.probal.healthdata.domain.query.DateRange;
@@ -25,7 +26,7 @@ public class AdmissionService {
     /** Inpatient stays that overlap the range, including ongoing ones. */
     public Bounded<AdmissionRecord> history(Caller caller, long patientId, DateRange range,
             ResultLimit limit) {
-        access.require(caller, patientId);
+        access.require(caller, Operation.ADMISSION_HISTORY, patientId);
         return admissions.findByPatient(patientId, range, limit);
     }
 }

@@ -43,7 +43,9 @@ public final class SyntheticDataWriter {
                 .toList()));
         Map<String, Long> testIds = writeLabTests(dataset, written);
         Map<CatalogDrug, Long> drugIds = writeDrugs(dataset, written);
-        List<Placed> encounters = writeEncounters(writePatients(dataset, written), written);
+        Map<Long, SyntheticPatient> patients = writePatients(dataset, written);
+        writeAssignments(dataset, patients, written);
+        List<Placed> encounters = writeEncounters(patients, written);
         writeAdmissions(encounters, written);
         writeDiagnoses(encounters, written);
         writeLabResults(encounters, testIds, written);
@@ -96,6 +98,18 @@ public final class SyntheticDataWriter {
             byId.put(ids.get(i), dataset.patients().get(i));
         }
         return byId;
+    }
+
+    private void writeAssignments(SyntheticDataset dataset,
+            Map<Long, SyntheticPatient> patients, Map<String, Integer> written) {
+        Map<String, Long> byMrn = new HashMap<>();
+        patients.forEach((id, patient) -> byMrn.put(patient.mrn(), id));
+        written.put("patient_assignment", insert("""
+                INSERT INTO patient_assignment (caller_id, patient_id) VALUES (?, ?)
+                """, dataset.assignments().stream()
+                // An unknown MRN gives no ID, which the database rejects.
+                .map(assignment -> row(assignment.callerId(), byMrn.get(assignment.mrn())))
+                .toList()));
     }
 
     private List<Placed> writeEncounters(Map<Long, SyntheticPatient> patients,

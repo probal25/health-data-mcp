@@ -13,6 +13,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import ws.probal.healthdata.application.access.Caller;
 import ws.probal.healthdata.application.result.LabHistory;
 import ws.probal.healthdata.application.service.LabResultService;
 import ws.probal.healthdata.domain.lab.LabResult;
@@ -33,9 +34,16 @@ class LabResultToolTests {
     private static final Instant COLLECTED = Instant.parse("2026-11-28T14:40:00Z");
 
     private final LabResultService service = mock(LabResultService.class);
-    private final ToolCaller caller = new ToolCaller();
+    private final ToolCaller caller = oneRequest();
     private final LabResultTool tool =
             new LabResultTool(service, caller, new ToolErrorBoundary());
+
+    /** A real caller is new for every call, so substitutes get one fixed request. */
+    private static ToolCaller oneRequest() {
+        ToolCaller toolCaller = mock();
+        when(toolCaller.current()).thenReturn(Caller.forNewRequest("local-developer"));
+        return toolCaller;
+    }
 
     private static LabResult pending() {
         return new LabResult(3, POTASSIUM, LabResultStatus.PENDING, null, null, null, null, null,

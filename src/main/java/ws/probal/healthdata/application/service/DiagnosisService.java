@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import ws.probal.healthdata.application.access.Caller;
 import ws.probal.healthdata.application.access.PatientAccess;
 import ws.probal.healthdata.application.repository.DiagnosisRepository;
+import ws.probal.healthdata.domain.access.Operation;
 import ws.probal.healthdata.domain.diagnosis.DiagnosisRecord;
 import ws.probal.healthdata.domain.query.Bounded;
 import ws.probal.healthdata.domain.query.ResultLimit;
@@ -23,7 +24,7 @@ public class DiagnosisService {
 
     /** Every recorded diagnosis, so one condition may appear once per encounter. */
     public Bounded<DiagnosisRecord> history(Caller caller, long patientId, ResultLimit limit) {
-        access.require(caller, patientId);
+        access.require(caller, Operation.DIAGNOSIS_HISTORY, patientId);
         return diagnoses.findByPatient(patientId, limit);
     }
 }

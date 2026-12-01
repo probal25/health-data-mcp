@@ -11,6 +11,7 @@ import ws.probal.healthdata.loader.generator.BackgroundPatientGenerator;
 import ws.probal.healthdata.loader.generator.HistoryDensity;
 import ws.probal.healthdata.loader.model.SyntheticDataset;
 import ws.probal.healthdata.loader.model.SyntheticPatient;
+import ws.probal.healthdata.loader.scenario.DemoAssignments;
 import ws.probal.healthdata.loader.scenario.ScenarioPatients;
 
 /**
@@ -40,7 +41,7 @@ public final class DatasetAssembler {
                     index < typical ? HistoryDensity.TYPICAL : HistoryDensity.DENSE));
         }
         return new SyntheticDataset(ReferenceCatalog.DIAGNOSIS_CODES, ReferenceCatalog.LAB_TESTS,
-                ReferenceCatalog.DRUGS, patients);
+                ReferenceCatalog.DRUGS, patients, DemoAssignments.all());
     }
 
     private void requireUsable(LocalDate asOfDate) {

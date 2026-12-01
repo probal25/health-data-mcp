@@ -14,6 +14,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import ws.probal.healthdata.application.access.Caller;
 import ws.probal.healthdata.application.access.PatientNotAccessibleException;
 import ws.probal.healthdata.application.result.PatientSummary;
 import ws.probal.healthdata.application.service.AdmissionService;
@@ -57,8 +58,15 @@ class ClinicalToolTests {
     private static final Patient PATIENT = new Patient(1, "SYN-000001", "Asha", "Testpatient",
             LocalDate.parse("1968-03-14"), SexAtBirth.FEMALE);
 
-    private final ToolCaller caller = new ToolCaller();
+    private final ToolCaller caller = oneRequest();
     private final ToolErrorBoundary errors = new ToolErrorBoundary();
+
+    /** A real caller is new for every call, so substitutes get one fixed request. */
+    private static ToolCaller oneRequest() {
+        ToolCaller toolCaller = mock();
+        when(toolCaller.current()).thenReturn(Caller.forNewRequest("local-developer"));
+        return toolCaller;
+    }
 
     private static <T> Bounded<T> only(T item) {
         return new Bounded<>(List.of(item), true);

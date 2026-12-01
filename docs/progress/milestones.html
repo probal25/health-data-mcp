@@ -106,14 +106,24 @@
         </dl>
     </section>
 
-    <section class="card milestone next" id="m10">
-        <h2>10. Security and authorization <span class="badge next">Next</span></h2>
-        <p><strong>Not planned or approved.</strong> Draft from the roadmap.</p>
+    <section class="card milestone next" id="m10a">
+        <h2>10A. Access rules and audit <span class="badge next">In review</span></h2>
         <dl>
-            <dt>Objective</dt><dd>Controlled access.</dd>
-            <dt>Draft scope</dt><dd>Streamable HTTP with authentication, patient-level policy, audit log, rate limiting, search filter moved into the query, revisit <code>OQ-53</code>.</dd>
-            <dt>Done when</dt><dd>The authorization matrix passes; unauthorized access is refused and logged.</dd>
-            <dt>To settle</dt><dd>Identity provider; who may read which patient; whether STDIO stays; one milestone or several.</dd>
+            <dt>Objective</dt><dd>Controlled and recorded access.</dd>
+            <dt>Delivered</dt><dd>Patient assignments, an assigned-patient policy, search filtered in SQL, and an audit log written before data is returned.</dd>
+            <dt>Checked by</dt><dd>543 tests, including a matrix of caller, operation and patient; two Claude Code sessions with the audit log read afterwards. Awaiting acceptance.</dd>
+            <dt>Limitation</dt><dd>The assignment rule applies only to the <code>http</code> profile, which has no transport yet. The audit log is read with SQL.</dd>
+        </dl>
+    </section>
+
+    <section class="card milestone proposed" id="m10b">
+        <h2>10B. Sign-in over HTTP <span class="badge proposed">Proposed</span></h2>
+        <p><strong>Outline only; confirmed before it starts.</strong></p>
+        <dl>
+            <dt>Objective</dt><dd>Known callers.</dd>
+            <dt>Draft scope</dt><dd>A trial first; Spring Authorization Server; Streamable HTTP with token checks; rate limiting.</dd>
+            <dt>Done when</dt><dd>The matrix passes over HTTP; unauthorized access is refused and logged.</dd>
+            <dt>To settle</dt><dd>Token lifetime and signing keys, rate limit value, <code>OQ-53</code>.</dd>
         </dl>
     </section>
 

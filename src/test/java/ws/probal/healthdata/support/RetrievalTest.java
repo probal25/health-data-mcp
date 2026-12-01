@@ -13,7 +13,7 @@ import ws.probal.healthdata.application.access.Caller;
 @SpringBootTest
 public abstract class RetrievalTest extends DatabaseTest {
 
-    protected static final Caller CALLER = new Caller("test-developer");
+    protected static final Caller CALLER = Caller.forNewRequest("test-developer");
 
     @DynamicPropertySource
     static void applicationDatabase(DynamicPropertyRegistry registry) {

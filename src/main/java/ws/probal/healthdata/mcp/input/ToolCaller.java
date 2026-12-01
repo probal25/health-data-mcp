@@ -11,9 +11,10 @@ import ws.probal.healthdata.application.access.Caller;
 @Component
 public class ToolCaller {
 
-    private static final Caller LOCAL_DEVELOPER = new Caller("local-developer");
+    private static final String LOCAL_DEVELOPER = "local-developer";
 
+    /** The caller of the tool call being handled; each call is a new request. */
     public Caller current() {
-        return LOCAL_DEVELOPER;
+        return Caller.forNewRequest(LOCAL_DEVELOPER);
     }
 }

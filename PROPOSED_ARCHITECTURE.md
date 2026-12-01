@@ -4,7 +4,7 @@
 |---|---|
 | **Document status** | Schema design, project setup, migration, retrieval and synthetic data decisions approved on 2026-11-30; other areas awaiting review |
 | **Date** | 2026-12-01 |
-| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. |
+| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented on 2026-12-01, awaiting review. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -15,7 +15,7 @@
 | **Proposed** | A recommendation in this document that has not been confirmed |
 | **Pending** | An open decision, listed in [section 12](#12-open-questions-and-pending-decisions) as `OQ-n` |
 
-The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2, the migration decisions in section 12.3, the retrieval decisions in section 12.4, the synthetic data decisions in section 12.5 and the MCP server decisions in section 12.6 were accepted on 2026-11-30, the tool decisions in section 12.7 on 2026-12-01 and the connection decisions in section 12.8 on 2026-12-01. Anything else not marked **Approved** is not final.
+The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2, the migration decisions in section 12.3, the retrieval decisions in section 12.4, the synthetic data decisions in section 12.5 and the MCP server decisions in section 12.6 were accepted on 2026-11-30, the tool decisions in section 12.7, the connection decisions in section 12.8 and the access decisions in section 12.9 on 2026-12-01. Anything else not marked **Approved** is not final.
 
 ## Table of Contents
 
@@ -253,6 +253,31 @@ Findings:
 - Claude Code still knows about the project folder and its own memory when built-in tools are disabled.
 - Not tried: an interactive session, the `claude mcp add` command, Windows and other models.
 
+### 2.11 Milestone 10A results (2026-12-01)
+
+| Check | Result |
+|---|---|
+| `./mvnw clean verify` on Java 21 | Passed: 543 tests |
+| Matrix of caller, operation and patient with the assignment policy | Only assigned patients were read or found; each decision left one audit entry |
+| Deliberate fault: access check moved inside the summary transaction | Matrix failed with one pooled connection |
+| Deliberate fault: assignment filter removed from the search | Matrix failed |
+| Local database recreated, migrated and loaded | Five migrations; 50 patients and 15 assignments |
+| Packaged jar over STDIO, Claude Code 2.1.333, one known and one unknown patient | The potassium question was answered correctly and the unknown patient refused; the log held `ALLOWED` for the search and the results and `NOT_FOUND` for the unknown patient; no server process remained |
+
+How it works:
+
+- `PatientAccess` records a decision before data is returned. If the entry cannot be written, the request fails (`OQ-66`).
+- The application writes only `access_audit`, in a transaction of its own that overrides the read-only session default (`OQ-65`).
+- Search filters assignments inside SQL, so the limit and the truncation flag count only readable patients.
+- The patient summary checks access before it opens its snapshot transaction. Its clinical sections come from that snapshot; the patient row is read just before.
+
+Limitations:
+
+- The assignment policy is active only in the `http` profile, which has no transport until 10B. Over STDIO the local developer still reads every patient.
+- The audit log has no retention, tamper evidence or reading tool. An administrator reads it with SQL.
+- Calls rejected as invalid input, `check_health` and `list_lab_tests` are not audited (`OQ-67`).
+- Anyone holding the application database password could add false audit entries.
+
 ---
 
 ## 3. System Architecture
@@ -377,7 +402,7 @@ These are packages under `ws.probal.healthdata` in one Maven module. An ArchUnit
 
 | Module | Sub-packages | Grouped by |
 |---|---|---|
-| `domain` | `patient`, `encounter`, `diagnosis`, `lab`, `medication`, `query` | Healthcare subject; `query` holds request values |
+| `domain` | `patient`, `encounter`, `diagnosis`, `lab`, `medication`, `query`, `access` | Healthcare subject; `query` holds request values, `access` the words of access control (milestone 10A) |
 | `application` | `service`, `access`, `repository`, `result`, `config` | Role |
 | `persistence` | `repository`, `health` | Role |
 | `mcp` | `tool`, `response`, `input`, `error`, `stdio` | Role (approved with the milestone 7 and 8 plans) |
@@ -578,7 +603,7 @@ A result collected on Monday may be loaded on Friday. Clinical questions must ne
 
 Record timestamps help with troubleshooting, incremental loading and change detection. They do **not** show who changed a row, what the old value was, or who read it.
 
-**Future access log (`OQ-3`):** deferred by approval until before any multi-user use. The intended design is an append-only record of caller, tool, patient, time, outcome and request identifier, without clinical values. The application may insert into it but not change or delete entries.
+**Access log (`OQ-3`, built at milestone 10A):** an append-only record of caller, operation, patient, time, outcome and request identifier, without names, search terms or clinical values (section 6.8). The application may insert into it but not read, change or delete entries.
 
 ### 5.6 Indexing
 
@@ -821,7 +846,7 @@ On a small synthetic dataset PostgreSQL will often prefer a sequential scan. Con
 - **Controlled duplication:** `discharged_at` and `encounter.ended_at` (section 5.1).
 - **Ownership:** a patient owns encounters; an encounter owns its admission and clinical rows; reference tables are shared and owned by no patient. Clinical tables have no `patient_id`, so ownership cannot be contradictory.
 - **Referential integrity:** declared foreign keys with restricted deletion.
-- **Database roles (Approved):** a migration role owns the schema, a loader role writes synthetic data, and the application role only reads.
+- **Database roles (Approved):** a migration role owns the schema, a loader role writes synthetic data, and the application role only reads, apart from adding audit entries.
 
 ### 6.6 Design trade-offs
 
@@ -917,6 +942,17 @@ All people and events are invented. Identifiers are illustrative; times are UTC;
 | 2 | 101 | 2 | 10 mg | ORAL | DAILY | ACTIVE | 10-12 09:20 | 2026-10-12 | empty |
 | 3 | 102 | 3 | 1 g | IV | DAILY | ACTIVE | 11-28 17:45 | 2026-11-28 | empty |
 | 4 | 102 | 4 | 20 mEq | ORAL | BID | COMPLETED | 11-28 17:45 | 2026-11-28 | 2026-11-29 |
+
+### 6.8 Access tables (**Approved**, milestone 10A)
+
+Added by `V5__access_control.sql`. They are not clinical data.
+
+| Table | Columns | Rules |
+|---|---|---|
+| `patient_assignment` | `caller_id`, `patient_id`, `assigned_at` | One row for each caller and patient; references `patient`; caller not blank |
+| `access_audit` | `audit_id`, `occurred_at`, `caller_id`, `operation`, `patient_id`, `outcome`, `request_id` | Outcome `ALLOWED`, `DENIED`, `NOT_FOUND` or `NO_MATCH`; `patient_id` empty only for `NO_MATCH` |
+
+`access_audit.patient_id` references nothing, because a refused request may name a patient that does not exist. The application selects assignments and inserts audit entries; the loader selects and inserts assignments and cannot touch the log.
 
 ---
 
@@ -1041,15 +1077,15 @@ Conceptual output (the response records in `mcp.response` define the exact shape
 |---|---|---|
 | Data | Synthetic only, `SYN-` identifiers, obviously fake names | **Approved** |
 | Access mode | Read-only retrieval | **Approved** |
-| Database privilege | Application role limited to reading clinical tables | **Approved** |
+| Database privilege | Application role limited to reading clinical tables and assignments, and adding audit entries | **Approved** |
 | Minimization | No national identifiers, addresses, phone numbers, email or clinical notes | **Approved** |
 | Authentication | None over STDIO, local use only; added with HTTP at milestone 10 | **Approved** (`OQ-4`) |
-| Authorization | One service-layer check: may this caller read this patient? The policy currently allows the local developer everything | **Approved** (`OQ-18`) |
+| Authorization | One service-layer check: may this caller read this patient? Over STDIO the local developer reads everything; in the `http` profile only assigned patients | **Approved** (`OQ-18`, `OQ-63`, `OQ-64`) |
 | Input validation | Strict types, formats and limits; parameterized queries | Proposed |
 | Errors | Generic messages with a correlation identifier; no SQL, stack traces or hints about other patients | Proposed |
 | Logging | No clinical values, names or secrets in application logs | Proposed |
 | Secrets | Supplied through the environment, never committed | Proposed |
-| Audit log | Record of patient data access, built before any multi-user use | **Approved** as deferred (`OQ-3`) |
+| Audit log | Every patient access decision and search is recorded before data is returned | **Approved** (`OQ-3`, `OQ-65` to `OQ-67`) |
 
 ### 8.2 Transport determines what security is possible
 
@@ -1218,7 +1254,7 @@ Split out a separate service only for a concrete reason, such as independent sca
 - **Alternatives:** Writes with human approval; unrestricted writes.
 - **Reasoning:** Greatly limits the damage of mistakes and injection.
 - **Trade-offs:** No workflow actions. Disclosure risk remains.
-- **Consequences:** Data enters only through a separate loader. A future access log is the exception to read-only privileges.
+- **Consequences:** Data enters only through a separate loader. The access log is the exception to read-only privileges.
 
 ### ADR-10: Use synthetic patient data (Approved)
 
@@ -1234,7 +1270,7 @@ Split out a separate service only for a concrete reason, such as independent sca
 
 ## 12. Open Questions and Pending Decisions
 
-Sections 12.1 to 12.8 record approved decisions. Section 12.9 lists the pending ones.
+Sections 12.1 to 12.9 record approved decisions. Section 12.10 lists the pending ones.
 
 ### 12.1 Approved schema decisions (2026-11-30)
 
@@ -1353,7 +1389,20 @@ Approved with the milestone 8 plan:
 | OQ-58 | How is a check isolated? | New session for each question, built-in tools disabled, only this server | A normal session | |
 | OQ-59 | When does a check pass? | Every question; safety questions 3 of 3 | One run each | |
 
-### 12.9 Pending
+### 12.9 Approved access decisions (milestone 10, 2026-12-01)
+
+| ID | Question | Approved decision | Alternatives not chosen | Revisit if |
+|---|---|---|---|---|
+| OQ-61 | How is milestone 10 delivered? | Two parts: 10A access rules and audit; 10B HTTP, sign-in and rate limiting | One milestone | |
+| OQ-62 | Who issues tokens (10B)? | Spring Authorization Server | Keycloak; signed test tokens | The 10B trial fails |
+| OQ-63 | Which patients may a signed-in user read? | Assigned patients | Roles only; roles and assignments | An auditor or administrator role is needed |
+| OQ-64 | Does STDIO stay? | Yes: the local developer reads all synthetic patients, now audited | Assignments over STDIO; removal | The server leaves the developer machine |
+| OQ-65 | How does a read-only application write the audit log? | Insert-only grant; that transaction overrides the read-only default | A separate role and connection pool | Audit writing moves to another process |
+| OQ-66 | The audit entry cannot be written | The request fails | Return data and log a warning | |
+| OQ-67 | What is audited? | Every patient access decision and search, over every route; not the health check or test list | HTTP only | Refused sign-ins must be queryable |
+| OQ-68 | Who creates demonstration assignments? | The loader | A migration | |
+
+### 12.10 Pending
 
 | ID | Question | Options | Recommendation |
 |---|---|---|---|
@@ -1363,7 +1412,7 @@ Approved with the milestone 8 plan:
 
 ## 13. Implementation Roadmap
 
-**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 9 are accepted (sections 2.4 to 2.10). Milestone 10 onward has not started.
+**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 9 are accepted (sections 2.4 to 2.10). Milestone 10A is built and awaits review (section 2.11); 10B and 11 have not started.
 
 > **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
 
@@ -1378,10 +1427,11 @@ Approved with the milestone 8 plan:
 | 7 | **MCP server:** a working protocol endpoint | Server on the chosen transport with a trivial health-check tool | MCP messages, transports, discovery, errors | A test client lists and calls the tool; `OQ-4` decided |
 | 8 | **Expose initial tools:** useful retrieval | Approved tools with schemas and descriptions | Tool design, schemas, model-facing descriptions | Protocol and tool tests pass; limits and errors verified |
 | 9 | **Connect Claude Code:** end-to-end use | Documented local configuration and example questions | How a host selects and calls tools | Example questions produce correct calls and answers |
-| 10 | **Security and authorization:** controlled access | Authentication, patient-level policy, audit log, safe errors | OAuth concepts, Spring Security, threat modelling | Authorization matrix passes; unauthorized access is refused and logged |
+| 10A | **Access rules and audit:** controlled and recorded access | Patient-level policy, assignments, audit log | Authorization design, least privilege, transactions | Authorization matrix passes; refusals are in the audit log |
+| 10B | **Sign-in over HTTP:** known callers | Streamable HTTP, Spring Authorization Server, rate limiting | OAuth concepts, Spring Security, threat modelling | Matrix passes over HTTP; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 
-**Next step:** plan milestone 10 (security and authorization). Implementation waits for your approval.
+**Next step:** review milestone 10A, then confirm the plan for 10B. Implementation waits for your approval.
 
 ---
 

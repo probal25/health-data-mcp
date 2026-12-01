@@ -98,7 +98,7 @@ nav a[aria-current="page"] { background: var(--text); color: var(--bg); border-c
 .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); }
 
 /* Progress bar: one segment for each milestone. */
-.bar { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; margin: .75rem 0; }
+.bar { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin: .75rem 0; }
 .bar span { height: 1rem; border: 3px var(--edge) var(--tone); border-radius: .25rem; background: var(--tone-bg); }
 .bar span.done { background: var(--tone); }
 

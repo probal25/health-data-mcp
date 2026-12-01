@@ -8,6 +8,7 @@ import java.sql.SQLException;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import ws.probal.healthdata.support.DatabaseTest;
@@ -68,6 +69,63 @@ class DatabaseRoleTests extends DatabaseTest {
     })
     void loaderCannotDeleteOrChangeTheSchema(String sql) {
         assertSqlState(() -> execute(loader, sql), INSUFFICIENT_PRIVILEGE);
+    }
+
+    /** The audit log is the one thing the application writes, and it can only add to it. */
+    @Test
+    void applicationCanOnlyAddAuditEntries() throws SQLException {
+        try (Connection app = connect(TestPostgres.APP)) {
+            assertSqlState(() -> auditEntry().insert(app), READ_ONLY_TRANSACTION);
+
+            execute(app, "SET default_transaction_read_only = off");
+            auditEntry().insert(app);
+
+            for (String sql : new String[] {"SELECT * FROM access_audit",
+                    "UPDATE access_audit SET caller_id = 'x'", "DELETE FROM access_audit",
+                    "TRUNCATE access_audit",
+                    "INSERT INTO patient_assignment (caller_id, patient_id) VALUES ('x', 1)",
+                    "DELETE FROM patient_assignment"}) {
+                assertSqlState(() -> execute(app, sql), INSUFFICIENT_PRIVILEGE);
+            }
+        }
+        try (Connection owner = connect(TestPostgres.OWNER)) {
+            assertThat(queryLong(owner, "SELECT count(*) FROM access_audit")).isOne();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "SELECT * FROM access_audit",
+            "INSERT INTO access_audit (caller_id, operation, outcome, request_id) "
+                    + "VALUES ('x', 'x', 'NO_MATCH', gen_random_uuid())",
+            "UPDATE patient_assignment SET caller_id = 'x'",
+            "DELETE FROM patient_assignment"
+    })
+    void loaderCannotTouchTheAuditLogOrChangeAssignments(String sql) {
+        assertSqlState(() -> execute(loader, sql), INSUFFICIENT_PRIVILEGE);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            caller_id=' '                      | ck_access_audit_caller_not_blank
+            operation=''                       | ck_access_audit_operation_not_blank
+            outcome='MAYBE'; patient_id=1      | ck_access_audit_outcome
+            patient_id=NULL                    | ck_access_audit_patient
+            outcome='NO_MATCH'                 | ck_access_audit_patient
+            """)
+    void rejectsAnIncompleteAuditEntry(String changes, String constraint) throws SQLException {
+        try (Connection owner = connect(TestPostgres.OWNER)) {
+            assertViolation(() -> auditEntry().change(changes).insert(owner), CHECK_VIOLATION,
+                    constraint);
+        }
+    }
+
+    @Test
+    void rejectsAnAssignmentWithoutACaller() throws SQLException {
+        long patientId = patient().insertReturning(loader, "patient_id");
+
+        assertViolation(() -> assignment(" ", patientId).insert(loader), CHECK_VIOLATION,
+                "ck_patient_assignment_caller_not_blank");
     }
 
     @Test

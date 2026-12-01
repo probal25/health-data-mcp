@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 
+import ws.probal.healthdata.domain.access.ReadScope;
 import ws.probal.healthdata.domain.query.DateRange;
 import ws.probal.healthdata.support.DatabaseTest;
 import ws.probal.healthdata.support.TestPostgres;
@@ -72,8 +73,12 @@ class QueryPlanTests extends DatabaseTest {
                        started_at::date
                   FROM encounter
                 """);
+        execute(loader, """
+                INSERT INTO patient_assignment (caller_id, patient_id)
+                SELECT 'clinician-' || (patient_id % 20), patient_id FROM patient
+                """);
         try (Connection owner = connect(TestPostgres.OWNER)) {
-            execute(owner, "ANALYZE " + TABLES);
+            execute(owner, "ANALYZE " + TABLES + ", patient_assignment");
         }
     }
 
@@ -87,8 +92,15 @@ class QueryPlanTests extends DatabaseTest {
 
         return Stream.of(
                 query("patient", JdbcPatientRepository.FIND_BY_ID, patient),
-                query("patient by MRN", JdbcPatientRepository.FIND_BY_MRN,
+                query("patient by MRN",
+                        JdbcPatientRepository.findByMrnSql(new ReadScope.Everyone()),
                         Map.of("mrn", "SYN-001000")),
+                query("assigned patient by MRN",
+                        JdbcPatientRepository.findByMrnSql(
+                                new ReadScope.AssignedTo("clinician-0")),
+                        Map.of("mrn", "SYN-001000", "callerId", "clinician-0")),
+                query("assignment check", JdbcAssignmentRepository.IS_ASSIGNED,
+                        Map.of("patientId", 1000L, "callerId", "clinician-0")),
                 query("encounters", JdbcEncounterRepository.FIND_BY_PATIENT, page),
                 query("ongoing admission", JdbcAdmissionRepository.FIND_ONGOING, patient),
                 query("admissions", JdbcAdmissionRepository.historySql(DateRange.unbounded()),
@@ -122,7 +134,8 @@ class QueryPlanTests extends DatabaseTest {
                     .list());
 
             assertThat(plan).as(plan).doesNotContainPattern(
-                    "Seq Scan on (patient|encounter|admission|diagnosis|lab_result|medication)\\b");
+                    "Seq Scan on (patient|patient_assignment|encounter|admission|diagnosis|lab_result"
+                    + "|medication)\\b");
         }
     }
 }

@@ -41,6 +41,8 @@ public abstract class DatabaseTest {
     protected static final String TABLES = "patient, encounter, admission, diagnosis_code, diagnosis, "
             + "lab_test, lab_result, drug, medication";
 
+    private static final String ACCESS_TABLES = "patient_assignment, access_audit";
+
     protected static final PostgreSQLContainer postgres = TestPostgres.create();
 
     static {
@@ -57,7 +59,7 @@ public abstract class DatabaseTest {
     @BeforeEach
     void emptyDatabase() throws SQLException {
         try (Connection owner = connect(TestPostgres.OWNER)) {
-            execute(owner, "TRUNCATE " + TABLES + " RESTART IDENTITY CASCADE");
+            execute(owner, "TRUNCATE " + TABLES + ", " + ACCESS_TABLES + " RESTART IDENTITY CASCADE");
         }
         loader = connect(TestPostgres.LOADER);
     }
@@ -238,6 +240,21 @@ public abstract class DatabaseTest {
                 .with("status", "'ACTIVE'")
                 .with("ordered_at", "'2026-05-11 09:25Z'")
                 .with("start_date", "'2026-05-11'");
+    }
+
+    protected static Row assignment(String callerId, long patientId) {
+        return Row.of("patient_assignment")
+                .with("caller_id", literal(callerId))
+                .with("patient_id", patientId);
+    }
+
+    protected static Row auditEntry() {
+        return Row.of("access_audit")
+                .with("caller_id", "'someone'")
+                .with("operation", "'LAB_RESULTS'")
+                .with("patient_id", 1)
+                .with("outcome", "'ALLOWED'")
+                .with("request_id", "gen_random_uuid()");
     }
 
     protected static String literal(String value) {

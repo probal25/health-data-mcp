@@ -38,12 +38,12 @@
                 <div class="arrow both">caller and domain values</div>
                 <div class="node"><b>application: service</b><small>Use cases and limits</small></div>
                 <div class="arrow both">may this caller read this patient?</div>
-                <div class="node"><b>application: access</b><small><code>PatientAccess</code> asks <code>AccessPolicy</code></small></div>
+                <div class="node next"><b>application: access</b><small><code>PatientAccess</code> asks <code>AccessPolicy</code> and records the decision</small></div>
                 <div class="arrow both">once allowed: repository interfaces</div>
                 <div class="node"><b>persistence</b><small>SQL through <code>JdbcClient</code></small></div>
             </div>
         </div>
-        <div class="arrow both">parameterized SQL as <code>healthdata_app</code> (select only)</div>
+        <div class="arrow both">parameterized SQL as <code>healthdata_app</code>: read, and add audit entries</div>
         <div class="node"><b>PostgreSQL 18</b><small>Docker Compose, <code>localhost:5434</code>, synthetic data</small></div>
     </div>
     <p>Logs go to standard error, because standard output carries only protocol messages. Tool results reach the model provider, which is acceptable only because the data is synthetic.</p>
@@ -53,10 +53,10 @@
     <ol class="steps">
         <li><span class="who">Claude Code → server</span><code>tools/list</code> returns each tool's name, description and schemas. The model reads them to choose.</li>
         <li><span class="who">Model → <code>search_patients</code></span>Argument <code>mrn</code> = <code>SYN-000002</code>.</li>
-        <li><span class="who"><code>PatientTool</code> → <code>PatientSearchService</code></span>The service validates the MRN, <code>PatientRepository</code> finds it and <code>PatientAccess</code> filters what the caller may read. Result: <code>patientId</code> 2.</li>
+        <li><span class="who"><code>PatientTool</code> → <code>PatientSearchService</code></span>The service validates the MRN, <code>PatientAccess</code> says which patients may be searched and <code>PatientRepository</code> finds it among them. The result is recorded. Result: <code>patientId</code> 2.</li>
         <li><span class="who">Model → <code>get_lab_results</code></span>Arguments <code>patientId</code> = 2, <code>testType</code> = <code>2823-3</code> (potassium).</li>
         <li><span class="who"><code>LabResultTool</code> → <code>LabResultService</code></span>Checks the code's shape.</li>
-        <li><span class="who"><code>LabResultService</code> → <code>PatientAccess</code></span>The policy is asked first, then the patient is loaded. A refused or unknown patient gives the same error.</li>
+        <li><span class="who"><code>LabResultService</code> → <code>PatientAccess</code></span>The policy is asked first, then the patient is loaded, and the decision is written to <code>access_audit</code>. A refused or unknown patient gives the same error.</li>
         <li><span class="who"><code>LabResultService</code> → <code>LabResultRepository</code> → PostgreSQL</span>Finds the test, then this patient's results, newest first.</li>
         <li><span class="who">Server → Claude Code</span><code>LabResultsResponse</code> with values, flags, a notice and a truncation indicator.</li>
         <li><span class="who">Model → you</span>The newest sample is still pending; the last reported value is 3.1 mmol/L, flagged low.</li>
@@ -68,7 +68,7 @@
             <thead><tr><th>Tool</th><th>Tool class</th><th>Service</th><th>Patient access</th><th>Repositories</th><th>Tables read</th></tr></thead>
             <tbody>
             <tr><td><code>check_health</code></td><td><code>HealthTool</code></td><td><code>HealthService</code></td><td>None: no patient data</td><td><code>DatabaseStatusRepository</code></td><td>None (<code>SELECT 1</code>)</td></tr>
-            <tr><td><code>search_patients</code></td><td><code>PatientTool</code></td><td><code>PatientSearchService</code></td><td>Filters matches</td><td><code>PatientRepository</code></td><td><code>patient</code></td></tr>
+            <tr><td><code>search_patients</code></td><td><code>PatientTool</code></td><td><code>PatientSearchService</code></td><td>Limits and records the search</td><td><code>PatientRepository</code></td><td><code>patient</code></td></tr>
             <tr><td><code>list_lab_tests</code></td><td><code>LabTestTool</code></td><td><code>LabTestCatalogService</code></td><td>None: no patient data</td><td><code>LabResultRepository</code></td><td><code>lab_test</code></td></tr>
             <tr><td><code>get_patient_summary</code></td><td><code>PatientTool</code></td><td><code>PatientSummaryService</code></td><td>Required first</td><td><code>Encounter</code>, <code>Admission</code>, <code>Diagnosis</code>, <code>LabResult</code> and <code>MedicationOrder</code> repositories</td><td><code>patient</code>, <code>encounter</code>, <code>admission</code>, <code>diagnosis</code>, <code>diagnosis_code</code>, <code>lab_result</code>, <code>lab_test</code>, <code>medication</code>, <code>drug</code></td></tr>
             <tr><td><code>get_admission_history</code></td><td><code>AdmissionTool</code></td><td><code>AdmissionService</code></td><td>Required first</td><td><code>AdmissionRepository</code></td><td><code>patient</code>, <code>encounter</code>, <code>admission</code></td></tr>
@@ -78,7 +78,7 @@
             </tbody>
         </table>
     </div>
-    <p><code>PatientAccess</code> itself uses <code>PatientRepository</code>, which is why <code>patient</code> appears for every patient tool. All tools except <code>check_health</code> run inside <code>ToolErrorBoundary</code>.</p>
+    <p><code>PatientAccess</code> itself uses <code>PatientRepository</code>, which is why <code>patient</code> appears for every patient tool. It writes <code>access_audit</code> for each of them; in the <code>http</code> profile the policy and the search also read <code>patient_assignment</code>. All tools except <code>check_health</code> run inside <code>ToolErrorBoundary</code>.</p>
 
     <h2>4. Other ways the application runs <span class="badge done">Built</span></h2>
     <p>The same code starts in different profiles. Each connects with its own database role and, apart from <code>stdio</code>, exits when finished.</p>
@@ -147,9 +147,11 @@
                 </li>
             </ul>
         </li>
+        <li><span class="table-name"><code>patient_assignment</code></span> which caller may read which patient</li>
+        <li><span class="table-name"><code>access_audit</code></span> one entry for each access decision</li>
     </ul>
 
-    <h2>7. Target after milestone 10 <span class="badge proposed">Proposed</span></h2>
+    <h2>7. Target after milestone 10B <span class="badge proposed">Proposed</span></h2>
     <p>A draft from the roadmap. The plan may change it, including whether the local STDIO route stays.</p>
     <div class="flow">
         <div class="node"><b>MCP client</b><small>Claude Code or another client</small></div>
@@ -165,13 +167,13 @@
                 <div class="arrow both">caller and domain values</div>
                 <div class="node"><b>application services</b><small>Existing</small></div>
                 <div class="arrow both">may this caller read this patient?</div>
-                <div class="node proposed"><b>Patient-level policy and audit log</b><small>Replaces “allow everything”; records access</small></div>
+                <div class="node next"><b>Assigned-patient policy and audit log</b><small>Built in 10A, in review</small></div>
                 <div class="arrow both">repository interfaces</div>
                 <div class="node"><b>persistence</b><small>Existing</small></div>
             </div>
         </div>
         <div class="arrow both">SQL: read clinical data, add audit entries</div>
-        <div class="node"><b>PostgreSQL</b><small>Needs new tables for access rules and audit</small></div>
+        <div class="node"><b>PostgreSQL</b><small>Access tables added in 10A</small></div>
     </div>
 </main>
 <footer>

@@ -15,7 +15,8 @@ Last updated: 2026-12-01
 | 7. MCP server | Reviewed and accepted by the owner on 2026-12-01 |
 | 8. Initial tools | Reviewed and accepted by the owner on 2026-12-01 |
 | 9. Connect Claude Code | Reviewed and accepted by the owner on 2026-12-01 |
-| 10. Security and authorization | **Next**: not planned in detail or approved |
+| 10A. Access rules and audit | Built on 2026-12-01; **awaiting review** |
+| 10B. HTTP, sign-in, rate limiting | Outline approved with the milestone 10 plan; to be confirmed before it starts |
 | 11 | Not started |
 
 ## History
@@ -50,6 +51,9 @@ Last updated: 2026-12-01
 28. Owner accepted milestone 9 and asked for it to be committed.
 29. Owner asked for visual progress tracking in HTML and CSS only and approved the plan. Built `docs/progress/`.
 30. Owner asked to fix two architecture document mismatches (sections 7.2 and 12) and to commit.
+31. Owner chose two parts, Spring Authorization Server, assigned patients and keeping STDIO (OQ-61 to 64), approved the plan with OQ-65 to 68 and asked to build 10A.
+32. Built 10A.
+33. Owner approved recreating the database volume. Reloaded it and checked 10A with Claude Code.
 
 ## Repository state
 
@@ -59,6 +63,18 @@ Last updated: 2026-12-01
 - `.env` was committed in `a0a29b8` and pushed. It is now untracked with new passwords; the old ones remain in history. Pulling the untracking commit deletes `.env` on other machines, and they need a new volume if their passwords change.
 - The current machine is macOS with SDKMAN (`sdk env`). Its database holds the `small` dataset.
 - On the Windows machine used for milestone 5, `JAVA_HOME` did not point to Java 21; `C:\Program Files\Java\jdk-21` was used.
+
+## What milestone 10A added
+
+| Path | Purpose |
+|---|---|
+| `V5__access_control.sql` | `patient_assignment` and `access_audit` with grants |
+| `domain/access/` | Operation, outcome, audit entry, search scope |
+| `application/access/` | Assigned-patient policy; `PatientAccess` records decisions |
+| `persistence/repository/Jdbc{Assignment,AccessAudit}Repository` | Their SQL |
+| `loader/scenario/DemoAssignments` | Demonstration users |
+
+Differences from the plan: the new value types are in `domain.access` instead of `application.repository`, because `persistence` and `application` both need them. Results in architecture section 2.11. Not committed.
 
 ## What milestone 9 added
 
@@ -129,6 +145,8 @@ The sub-package layout is approved (architecture section 3.6).
 
 ## Last verification
 
+2026-12-01 (milestone 10A): `./mvnw clean verify` passed 543 tests. With the owner's approval the database volume was recreated, migrated and loaded; two Claude Code sessions left the expected audit entries.
+
 2026-12-01 (milestone 9): `./mvnw clean verify` passed 459 tests; 33 headless sessions passed (architecture section 2.10).
 
 2026-12-01 (milestone 8): `./mvnw clean verify` on Java 21: 459 tests passed. With a temporary Compose project (since removed), Claude Code 2.1.333 called all eight tools on the packaged jar. Details in architecture section 2.9.
@@ -156,13 +174,13 @@ Ports 5432 and 5433 belong to the owner's other containers. Do not touch them.
 - `QueryPlanTests` still generates its own rows.
 - Each new table needs its own grants.
 - The app does not check at startup that the schema is migrated.
-- A new patient use case must call `PatientAccess.require` first and be added to `AccessControlTests`.
+- A new patient use case must call `PatientAccess.require` first, outside any transaction, and be added to `AccessControlTests` and `AuthorizationMatrixTests`.
 
 ## For later milestones (from milestone 8)
 
 - Remove `mcp.stdio` when a Spring AI release fixes spring-ai #7490; keep `StdioProcessTests`.
 - A new tool follows the existing pattern: response record (`@Nullable` plus `NON_NULL` for empty values), `ToolErrorBoundary`, `ToolCaller`, read-only annotations, entries in `McpProtocolTests`, `ToolCallTests` and `DatabaseOutageTests`.
-- Milestone 10: replace `LocalDeveloperAccessPolicy` and `ToolCaller`; add rate limiting (OQ-50); move the search access filter into the query; revisit OQ-53.
+- Milestone 10B: make `ToolCaller` take the caller from the token in the `http` profile and never fall back to the local developer; add rate limiting (OQ-50); revisit OQ-53.
 
 ## MCP trial findings (milestone 3; applied at milestone 7)
 

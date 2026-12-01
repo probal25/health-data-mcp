@@ -39,6 +39,21 @@ class SyntheticDataLoaderTests extends DatabaseTest {
     }
 
     @Test
+    void assignsTheScenarioPatientsToTheDemonstrationUsers() throws SQLException {
+        SyntheticData.load(loader, DatasetSize.SMALL);
+
+        assertThat(queryString(loader, """
+                SELECT string_agg(line, '; ' ORDER BY line)
+                  FROM (SELECT concat_ws(' ', a.caller_id, min(p.mrn), max(p.mrn), count(*))
+                                   AS line
+                          FROM patient_assignment a
+                          JOIN patient p USING (patient_id)
+                         GROUP BY a.caller_id) assigned
+                """)).isEqualTo("clinician-a SYN-000001 SYN-000008 8; "
+                + "clinician-b SYN-000009 SYN-000015 7");
+    }
+
+    @Test
     void theLargeDatasetHasEnoughAdmissionsForQueryPlans() {
         Map<String, Integer> written = SyntheticData.load(loader, DatasetSize.LARGE);
 
@@ -96,7 +111,7 @@ class SyntheticDataLoaderTests extends DatabaseTest {
         List<SyntheticPatient> patients = new ArrayList<>(valid.patients());
         patients.add(patientWithAnAdmissionOnAnOutpatientEncounter());
         SyntheticDataset invalid = new SyntheticDataset(valid.diagnosisCodes(), valid.labTests(),
-                valid.drugs(), patients);
+                valid.drugs(), patients, valid.assignments());
 
         assertThatThrownBy(() -> SyntheticData.load(loader, invalid))
                 .hasStackTraceContaining("is not INPATIENT");
@@ -128,7 +143,8 @@ class SyntheticDataLoaderTests extends DatabaseTest {
         for (String table : TargetDatabase.TABLES) {
             digests.put(table, queryString(loader, """
                     SELECT md5(string_agg(line, ',' ORDER BY line))
-                      FROM (SELECT (to_jsonb(t) - 'created_at' - 'updated_at')::text AS line
+                      FROM (SELECT (to_jsonb(t) - 'created_at' - 'updated_at' - 'assigned_at')::text
+                                       AS line
                               FROM %s t) lines
                     """.formatted(table)));
         }

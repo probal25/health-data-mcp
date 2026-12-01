@@ -31,12 +31,12 @@ class MigrationStartupTests {
         assertThat(publicTables()).isZero();
 
         start("--spring.profiles.active=migrate");
-        assertThat(publicTables()).isEqualTo(10); // nine tables and the Flyway history
-        assertThat(appliedMigrations()).isEqualTo("1,2,3,4");
+        assertThat(publicTables()).isEqualTo(12); // eleven tables and the Flyway history
+        assertThat(appliedMigrations()).isEqualTo("1,2,3,4,5");
         assertThat(tableOwners()).isEqualTo(TestPostgres.OWNER);
 
         start("--spring.profiles.active=migrate");
-        assertThat(appliedMigrations()).isEqualTo("1,2,3,4");
+        assertThat(appliedMigrations()).isEqualTo("1,2,3,4,5");
     }
 
     private static void start(String... extraArguments) {

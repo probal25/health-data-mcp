@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import ws.probal.healthdata.application.access.Caller;
 import ws.probal.healthdata.application.access.PatientAccess;
 import ws.probal.healthdata.application.repository.PatientRepository;
+import ws.probal.healthdata.domain.access.ReadScope;
 import ws.probal.healthdata.domain.patient.Patient;
 import ws.probal.healthdata.domain.query.Bounded;
 import ws.probal.healthdata.domain.query.InvalidRequestException;
@@ -48,18 +49,14 @@ public class PatientSearchService {
             throw new InvalidRequestException(
                     "Give either mrn alone, or familyName together with dateOfBirth");
         }
-        if (byMrn) {
-            return readable(caller, Bounded.of(
-                    patients.findByMrn(requireMrn(mrn.get())).stream().toList(), SEARCH_LIMIT));
-        }
-        return readable(caller, patients.findByFamilyNameAndBirthDate(
-                requireName(familyName.get()), dateOfBirth.get(), SEARCH_LIMIT));
-    }
-
-    private Bounded<Patient> readable(Caller caller, Bounded<Patient> matches) {
-        var visible = access.readable(caller, matches.items());
-        // With nothing to show, "more exist" would reveal patients the caller may not read.
-        return new Bounded<>(visible, matches.truncated() && !visible.isEmpty());
+        ReadScope scope = access.searchScope(caller);
+        Bounded<Patient> found = byMrn
+                ? Bounded.of(patients.findByMrn(requireMrn(mrn.get()), scope).stream().toList(),
+                        SEARCH_LIMIT)
+                : patients.findByFamilyNameAndBirthDate(requireName(familyName.get()),
+                        dateOfBirth.get(), scope, SEARCH_LIMIT);
+        access.recordSearch(caller, found.items());
+        return found;
     }
 
     // The rejected text is not repeated in these messages.

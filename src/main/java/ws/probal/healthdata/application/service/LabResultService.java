@@ -9,6 +9,7 @@ import ws.probal.healthdata.application.access.Caller;
 import ws.probal.healthdata.application.access.PatientAccess;
 import ws.probal.healthdata.application.repository.LabResultRepository;
 import ws.probal.healthdata.application.result.LabHistory;
+import ws.probal.healthdata.domain.access.Operation;
 import ws.probal.healthdata.domain.lab.LabTest;
 import ws.probal.healthdata.domain.query.InvalidRequestException;
 import ws.probal.healthdata.domain.query.ResultLimit;
@@ -39,7 +40,7 @@ public class LabResultService {
         if (loincCode.isPresent() && !LOINC_CODE.matcher(loincCode.get()).matches()) {
             throw new InvalidRequestException("testType must be a LOINC code such as 4548-4");
         }
-        access.require(caller, patientId);
+        access.require(caller, Operation.LAB_RESULTS, patientId);
         if (loincCode.isEmpty()) {
             return new LabHistory(Optional.empty(), labResults.findByPatient(patientId, limit));
         }

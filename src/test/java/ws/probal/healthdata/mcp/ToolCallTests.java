@@ -25,6 +25,7 @@ import ws.probal.healthdata.loader.scenario.ScenarioPatients;
 import ws.probal.healthdata.support.DatabaseTest;
 import ws.probal.healthdata.support.ServerCommand;
 import ws.probal.healthdata.support.SyntheticData;
+import ws.probal.healthdata.support.TestPostgres;
 
 /**
  * Every tool on the synthetic dataset, through the real server. The server validates each
@@ -147,6 +148,23 @@ class ToolCallTests extends DatabaseTest {
         assertThat(response).containsEntry("fromDate", "1900-01-01")
                 .containsEntry("toDate", "1900-12-31");
         assertThat(list(response, "admissions")).isEmpty();
+    }
+
+    @Test
+    void callsOverStdioAreRecordedForTheLocalDeveloper() throws SQLException {
+        long patientId = id(ScenarioPatients.EXAMPLE_OUTPATIENT);
+
+        response("get_lab_results", Map.of("patientId", patientId));
+        call("get_lab_results", Map.of("patientId", 999_999));
+
+        try (var owner = connect(TestPostgres.OWNER)) {
+            assertThat(queryString(owner, """
+                    SELECT string_agg(concat_ws(' ', caller_id, operation, patient_id, outcome),
+                                      '; ' ORDER BY audit_id)
+                      FROM access_audit
+                    """)).isEqualTo("local-developer LAB_RESULTS " + patientId + " ALLOWED; "
+                    + "local-developer LAB_RESULTS 999999 NOT_FOUND");
+        }
     }
 
     static Stream<Arguments> rejectedCalls() {

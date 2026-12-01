@@ -8,7 +8,7 @@ What each package and file is for. Design reasons are in [PROPOSED_ARCHITECTURE.
 |---|---|---|
 | `domain` | What the healthcare data means | The JDK only |
 | `application` | What the system does, and who may do it | `domain` |
-| `persistence` | How data is read from PostgreSQL | `domain`, `application.repository` |
+| `persistence` | How data is read from PostgreSQL, and how access is recorded | `domain`, `application.repository` |
 | `mcp` | How AI clients call the system | `domain`, `application` except `repository` |
 | `loader` | How synthetic data is created and written; `load` profile only | `domain` |
 
@@ -52,12 +52,17 @@ Plain Java records and enums, with no Spring or SQL.
 | | `AbnormalFlag` | The flag reported by the laboratory |
 | `medication` | `MedicationOrder` | An order, not proof the drug was taken |
 | | `MedicationStatus` | Active, completed or stopped |
+| `access` | `Operation` | What a caller asked to do with patient data |
+| | `AccessOutcome` | What was decided |
+| | `AccessEvent` | One audit log entry |
+| | `ReadScope` | Which patients a search may look at |
 | `query` | `DateRange` | Optional from and to dates, as whole UTC days |
 | | `ResultLimit` | Maximum list size: default 20, at most 100 |
 | | `Bounded` | A list plus a "more records exist" flag |
 | | `InvalidRequestException` | A caller's value breaks a rule |
 
-`query` holds what a caller may ask for. The other packages hold what the answer contains.
+`query` holds what a caller may ask for and `access` the words of access control. The other
+packages hold what the answer contains.
 
 ### `application`: use cases and rules
 
@@ -72,10 +77,11 @@ Plain Java records and enums, with no Spring or SQL.
 | | `MedicationOrderService` | Use case: medication order history |
 | | `UnknownLabTestException` | The requested LOINC code does not exist |
 | | `HealthService` | Use case: can the database be reached? |
-| `access` | `PatientAccess` | The gate every use case passes before reading or listing patient data |
-| | `AccessPolicy` | Interface: may this caller read this patient? |
-| | `LocalDeveloperAccessPolicy` | Current policy: allows everything, for local use only |
-| | `Caller` | Who is asking |
+| `access` | `PatientAccess` | The gate every use case passes before reading or listing patient data; records each decision |
+| | `AccessPolicy` | Interface: which patients may this caller read? |
+| | `LocalDeveloperAccessPolicy` | Allows everything, for local use only; every profile except `http` |
+| | `AssignedPatientPolicy` | Only assigned patients; `http` profile |
+| | `Caller` | Who is asking, and in which request |
 | | `PatientNotAccessibleException` | Patient unknown or refused; both look the same |
 | `repository` | `PatientRepository` | Interface: read patients |
 | | `EncounterRepository` | Interface: read encounters |
@@ -84,6 +90,8 @@ Plain Java records and enums, with no Spring or SQL.
 | | `LabResultRepository` | Interface: read lab tests and results |
 | | `MedicationOrderRepository` | Interface: read medication orders |
 | | `DatabaseStatusRepository` | Interface: is the database reachable? |
+| | `AssignmentRepository` | Interface: is a caller assigned to a patient? |
+| | `AccessAuditRepository` | Interface: add to the audit log |
 | `result` | `PatientSummary` | What the summary use case returns |
 | | `LabHistory` | What the lab result use case returns |
 | `config` | `ApplicationConfiguration` | Provides the clock |
@@ -101,6 +109,8 @@ The repository interfaces belong to `application` because the services decide wh
 | | `JdbcDiagnosisRepository` | SQL for diagnoses |
 | | `JdbcLabResultRepository` | SQL for lab tests and results |
 | | `JdbcMedicationOrderRepository` | SQL for medication orders |
+| | `JdbcAssignmentRepository` | SQL for assignments |
+| | `JdbcAccessAuditRepository` | The application's only write: audit entries, in their own transaction |
 | | `Columns` | Shared column reading and time conversion |
 | `health` | `DatabaseConnectionCheck` | Stops startup early if the database is unreachable |
 | | `JdbcDatabaseStatusRepository` | Reports whether the database answers now |
@@ -144,6 +154,7 @@ and hands it to `writer`.
 | `model` | `SyntheticDataset` | Everything one load writes |
 | | `SyntheticPatient`, `SyntheticEncounter`, `SyntheticAdmission` | A person, a contact and a stay |
 | | `SyntheticDiagnosis`, `SyntheticLabResult`, `SyntheticOrder` | Records of an encounter |
+| | `SyntheticAssignment` | A demonstration user who may read one patient |
 | `scenario` | `ScenarioPatients` | The hand-written patients and their MRNs |
 | | `ExampleScenarios` | The patients of architecture section 6.7 |
 | | `RecordCountScenarios` | No, some and very many records |
@@ -152,6 +163,7 @@ and hands it to `writer`.
 | | `DemographicScenarios` | Newborn, leap day, identical names |
 | | `FreeTextScenarios` | Long and instruction-like text |
 | | `ScenarioValues` | Short notation for dates and numbers |
+| | `DemoAssignments` | Which demonstration users may read which patients |
 | `generator` | `BackgroundPatientGenerator` | One generated patient |
 | | `HistoryGenerator`, `HistoryDensity` | That patient's encounters, and how many |
 | | `LabResultGenerator` | Values, statuses and times of results |
@@ -188,6 +200,7 @@ and hands it to `writer`.
 | `.../V2__indexes_and_exclusion.sql` | Indexes and the inpatient overlap rule |
 | `.../V3__triggers.sql` | Rules that need triggers |
 | `.../V4__grants.sql` | Role privileges |
+| `.../V5__access_control.sql` | Assignment and audit tables with their grants |
 
 ## Tests
 
@@ -223,7 +236,8 @@ Paths are below `src/test/java/ws/probal/healthdata/`.
 | `application.service` | `UseCaseExampleTests` | The five use cases on the example data |
 | | `PatientSearchTests` | Search matching and limit, and the lab test list |
 | | `RetrievalBoundaryTests` | Limits, ordering, date boundaries, patient isolation |
-| | `AccessControlTests` | Every use case checks access first |
+| | `AccessControlTests` | Every use case checks and records access first |
+| | `AuthorizationMatrixTests` | Caller, operation and patient with the assignment policy on a real database |
 | | `PatientSummarySnapshotTests` | A summary is consistent during concurrent writes |
 | `persistence.repository` | `QueryPlanTests` | Patient queries use indexes |
 | | `QueryTimeoutTests` | A query without an answer is cancelled |
@@ -244,7 +258,7 @@ Paths are below `src/test/java/ws/probal/healthdata/`.
 | To add | Put it in |
 |---|---|
 | A healthcare concept | `domain.<subject>` |
-| A use case | `application.service`; call `PatientAccess.require` first and add it to `AccessControlTests` |
+| A use case | `application.service`; call `PatientAccess.require` first, outside any transaction, add an `Operation`, and add it to `AccessControlTests` and `AuthorizationMatrixTests` |
 | A new query | An interface method in `application.repository`, SQL in `persistence.repository`, a case in `QueryPlanTests` |
 | An access rule | `application.access` |
 | A synthetic case | `loader.scenario`, with a test in `ScenarioRetrievalTests` |

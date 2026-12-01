@@ -9,7 +9,8 @@ public final class TargetDatabase {
 
     /** Every table the loader writes, parents before children. */
     public static final List<String> TABLES = List.of("diagnosis_code", "lab_test", "drug",
-            "patient", "encounter", "admission", "diagnosis", "lab_result", "medication");
+            "patient", "patient_assignment", "encounter", "admission", "diagnosis",
+            "lab_result", "medication");
 
     private final JdbcTemplate jdbc;
 
