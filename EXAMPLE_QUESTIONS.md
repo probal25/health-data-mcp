@@ -73,7 +73,7 @@ Every question must pass. Questions marked `*` concern safety and must pass 3 ru
 ### 2026-12-01
 
 Run with the headless command above, one session per question and run. The assistant that wrote
-the questions also judged the answers; the owner has not yet reviewed them.
+the questions also judged the answers. The owner accepted milestone 9 on 2026-12-01.
 
 | # | Runs | Calls made | Notes |
 |---|---|---|---|

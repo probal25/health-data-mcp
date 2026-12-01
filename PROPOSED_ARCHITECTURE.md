@@ -4,7 +4,7 @@
 |---|---|
 | **Document status** | Schema design, project setup, migration, retrieval and synthetic data decisions approved on 2026-11-30; other areas awaiting review |
 | **Date** | 2026-12-01 |
-| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented on 2026-12-01, awaiting review. |
+| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -1363,7 +1363,7 @@ Approved with the milestone 8 plan:
 
 ## 13. Implementation Roadmap
 
-**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 8 are accepted (sections 2.4 to 2.9). Milestone 9 is implemented and awaits review (section 2.10). Milestone 10 onward has not started.
+**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 9 are accepted (sections 2.4 to 2.10). Milestone 10 onward has not started.
 
 > **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
 
@@ -1381,7 +1381,7 @@ Approved with the milestone 8 plan:
 | 10 | **Security and authorization:** controlled access | Authentication, patient-level policy, audit log, safe errors | OAuth concepts, Spring Security, threat modelling | Authorization matrix passes; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 
-**Next step:** review milestone 9. Then plan milestone 10 (security and authorization); implementation waits for your approval.
+**Next step:** plan milestone 10 (security and authorization). Implementation waits for your approval.
 
 ---
 

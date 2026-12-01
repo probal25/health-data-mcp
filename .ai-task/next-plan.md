@@ -1,14 +1,13 @@
-# Next Plan: Review Milestone 9, then Milestone 10
+# Next Plan: Milestone 10, Security and Authorization
 
-## First
+## Still open from earlier milestones
 
-| Step | Owner action |
+| Item | Note |
 |---|---|
-| Review milestone 9 | Read the results in `EXAMPLE_QUESTIONS.md`; try an interactive session |
-| Decide `OQ-60` | See architecture section 12.9 |
-| Commit | Only when asked |
+| `OQ-60` | Pending; see architecture section 12.9 |
+| Push | Milestone 9 is not pushed; only when the owner asks |
 
-## Milestone 10: Security and authorization
+## Scope
 
 **Status: draft summary. Not approved.** Refine it, show it to the owner and wait for approval.
 
