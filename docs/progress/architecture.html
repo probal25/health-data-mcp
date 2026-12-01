@@ -173,6 +173,21 @@
         <div class="arrow both">SQL: read clinical data and assignments, add audit entries</div>
         <div class="node"><b>PostgreSQL</b></div>
     </div>
+
+    <h2>8. Web chat application <span class="badge proposed">Proposed</span></h2>
+    <p>Milestone 12, not built. The MCP server in section 7 stays the same.</p>
+    <div class="flow proposed">
+        <div class="node"><b>Browser</b><small>Chat page; holds only a session cookie</small></div>
+        <div class="arrow both">question and answer</div>
+        <div class="node"><b>chat-app, <code>localhost:8080</code></b><small>Signs the user in through auth-server and runs the tool calls</small></div>
+        <div class="arrow both">question, tool list and tool results, with the Claude API</div>
+        <div class="node"><b>Claude API</b><small>Chooses tools and writes answers</small></div>
+    </div>
+    <div class="flow proposed">
+        <div class="node"><b>chat-app</b></div>
+        <div class="arrow both">MCP over HTTP with the signed-in user's token</div>
+        <div class="node"><b>Health Data MCP Server, <code>localhost:8090/mcp</code></b><small>Same checks, rate limit and audit log</small></div>
+    </div>
 </main>
 <footer>
     Taken from the source code and <code>PROPOSED_ARCHITECTURE.md</code> sections 3, 6, 8 and 13. Updated by hand.

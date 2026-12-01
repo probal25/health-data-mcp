@@ -18,6 +18,7 @@ Last updated: 2026-12-01
 | 10A. Access rules and audit | Reviewed and accepted by the owner on 2026-12-01 |
 | 10B. HTTP, sign-in, rate limiting | Reviewed and accepted by the owner on 2026-12-01 |
 | 11. Testing and documentation | Reviewed and accepted by the owner on 2026-12-01 |
+| 12. Web chat application | Planned on 2026-12-01; waiting for approval |
 
 ## History
 
@@ -65,6 +66,8 @@ Last updated: 2026-12-01
 42. Owner asked to push; `develop` was pushed up to the milestone 11 acceptance.
 43. Owner asked to correct the notes about pushing, commit and push.
 44. Owner marked Spring Security and Claude Code as client Approved.
+45. On a Windows machine, created `.env` on request, set the existing database roles to its passwords (data kept) and helped run both servers from IntelliJ.
+46. Owner asked for a web chat bot as a new milestone. Wrote the milestone 12 plan (OQ-81 to 89, Pending).
 
 ## Repository state
 
@@ -234,6 +237,6 @@ A temporary Spring AI 2.1.0 STDIO server (in a session scratchpad, not in the pr
 
 ## Open decisions
 
-None pending. `OQ-60` was closed in milestone 11.
+`OQ-81` to `OQ-89` (milestone 12, architecture section 12.11). `OQ-60` was closed in milestone 11.
 
 The owner approved Spring Security and Claude Code as client (architecture section 2.1) on 2026-12-01.
