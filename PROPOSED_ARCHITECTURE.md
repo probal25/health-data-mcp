@@ -67,12 +67,12 @@ The system lets AI assistants retrieve **synthetic** healthcare information thro
 | **Flyway** | Versioned, reviewable SQL migrations; the schema stays reproducible | Applied migrations must not be edited | **Approved** |
 | **JDBC with explicit SQL** | Explicit queries and predictable loading, suited to read-only retrieval; uses `JdbcClient` (`OQ-26`) | More SQL and mapping written by hand than with JPA | **Approved** |
 | **Maven (with Maven Wrapper)** | Widely used with Spring; the wrapper fixes the build tool version | Verbose configuration | **Approved** |
-| **Spring Security** | Standard authentication and authorization, including OAuth 2.1 style resource protection | Only protects HTTP transports, not local STDIO (section 8) | Proposed |
+| **Spring Security** | Standard authentication and authorization, including OAuth 2.1 style resource protection | Only protects HTTP transports, not local STDIO (section 8) | **Approved** |
 | **JUnit 6 (Jupiter)** | Standard Java test framework; the version managed by Spring Boot 4.2 (approved in place of JUnit 5) | Examples written for older versions may need adjustment | **Approved** |
 | **Testcontainers** | Tests run against real PostgreSQL, so constraints behave as in production | Requires a container runtime; slower than in-memory tests | **Approved** |
 | **ArchUnit** | Tests the package dependency rules | One more test library, versioned outside the Spring Boot parent | **Approved** |
 | **Docker Compose** | One command for a repeatable local database, with no local PostgreSQL install (`OQ-24`) | Local development only, not a deployment design | **Approved** |
-| **Claude Code** | A convenient first MCP client for development and manual testing | One client proves nothing about other clients | Proposed |
+| **Claude Code** | A convenient first MCP client for development and manual testing | One client proves nothing about other clients | **Approved** |
 
 ### 2.2 Version notes (checked 2026-11-30)
 

@@ -64,6 +64,7 @@ Last updated: 2026-12-01
 41. Owner accepted milestone 11 and asked for it to be committed.
 42. Owner asked to push; `develop` was pushed up to the milestone 11 acceptance.
 43. Owner asked to correct the notes about pushing, commit and push.
+44. Owner marked Spring Security and Claude Code as client Approved.
 
 ## Repository state
 
@@ -235,4 +236,4 @@ A temporary Spring AI 2.1.0 STDIO server (in a session scratchpad, not in the pr
 
 None pending. `OQ-60` was closed in milestone 11.
 
-Still marked Proposed in architecture section 2.1: Spring Security and Claude Code as client.
+The owner approved Spring Security and Claude Code as client (architecture section 2.1) on 2026-12-01.
