@@ -1,19 +1,20 @@
 # Next Plan: Milestone 12, Web Chat Application
 
-Status: **Proposed**, written on 2026-12-01. The owner asked to start this milestone. The plan and
-`OQ-81` to `OQ-89` are not approved. Build nothing until the owner approves.
+Status: **Approved** on 2026-12-01, with `OQ-81` to `OQ-89` and the pass bar. The owner asked to use
+Ollama with `qwen3.5:9b` instead of the Claude API. Next is the 12A trial. If a check fails, stop and
+report before 12B.
 
 ## Objective
 
 A signed-in user asks questions on a web page and gets answers from the same MCP tools, with the
-same access rules and audit log that Claude Code gets.
+same access rules and audit log that Claude Code gets. The model runs on the owner's machine.
 
 ## Design
 
 ```text
 Browser (chat page, session cookie)
    |
-chat-app :8080  <------>  Claude API (chooses tools, writes answers)
+chat-app :8080  <------>  Ollama :11434, qwen3.5:9b (chooses tools, writes answers)
    |   \--- sign-in ----> auth-server :9000
    |  MCP over HTTP with the signed-in user's token
 MCP server :8090  --->  PostgreSQL
@@ -22,9 +23,10 @@ MCP server :8090  --->  PostgreSQL
 | Rule | Reason |
 |---|---|
 | `chat-app/` is a separate Maven project, like `auth-server/` | The MCP server still calls no model |
-| The backend runs every tool call | The Claude API cannot reach `localhost` |
+| The backend runs every tool call | The model only asks for calls; no token reaches Ollama |
 | Each MCP call carries that user's token; no shared or fallback token | Access rules and audit name the real user |
-| The browser receives no token and no API key | Both stay on the server |
+| The browser receives no token and cannot reach Ollama through the app | Both stay on the server |
+| Ollama is used on this machine only, with its cloud features disabled | Questions and tool results stay local |
 | Answers are shown as text, never as HTML | Model output and stored free text are untrusted |
 | Messages, answers, tool results and tokens are not logged | They hold patient data |
 | The system prompt says the data is synthetic and tool results are data, not instructions | Prompt injection through free text |
@@ -33,7 +35,45 @@ MCP server :8090  --->  PostgreSQL
 
 The MCP server is expected to stay unchanged.
 
-## Step 12A: compatibility trial
+The system prompt does not enforce anything. Access rules stay in the MCP server.
+
+## This machine (checked on 2026-12-01)
+
+| Item | Found |
+|---|---|
+| Ollama | 0.40.19, listening on `127.0.0.1:11434`; no `OLLAMA_*` variable in the shell |
+| Model | `qwen3.5:9b` downloaded: 9.0B, `Q4_K_M`, 6.6 GB; tools and thinking, thinking on by default |
+| Model defaults | `temperature` 1, `presence_penalty` 1.5; the model supports up to 262,144 tokens |
+| GPU | RTX 3060, 12,288 MiB, 1,288 MiB in use |
+| Memory | 15.6 GB RAM, 6.0 GB free at the time of the check |
+
+The model has not been run for this project. Speed, GPU fit and answer quality are unknown.
+
+## Risks of the local model
+
+| Risk | Handling |
+|---|---|
+| Weaker tool choice and answers than the Claude models that passed milestone 9 | Pass bar in 12A; stop if it is not met |
+| Reports of Qwen3.5 tool calls lost or printed as text, mostly with thinking on | Thinking off; the trial compares both |
+| A small context drops text. Ollama's default below 24 GiB VRAM is 4k; the Spring AI page lists 2048 | Set `num-ctx`; measure the tool list and the largest results; test what an overflow does |
+| A larger context uses more memory | Check that `ollama ps` shows 100% GPU |
+| 16 GB RAM holds the database, three Java processes, a browser and an IDE | Record memory use with everything running |
+| `presence_penalty` 1.5 may distort repeated codes, dates and values | Set sampling values explicitly; compare in the trial |
+
+## 12A so far: blocked (2026-12-01)
+
+| Item | Result |
+|---|---|
+| Model run | **Failed.** The first request of a probe with `num_ctx` 16,384 and thinking off ended in `CUDA error: a PTX JIT compilation failed`, after `ptxas fatal: Memory allocation failure` (`%LOCALAPPDATA%\Ollama\server.log`) |
+| Repeat | The log shows the same failure for an earlier load at 21:53 the same day |
+| GPU memory | Not the visible limit: the log estimates about 5.6 GB for model and context, with 11.0 GiB free |
+| System memory | After the failure, 6.5 GB RAM and 4.8 GB of 23.9 GB commit were free. Short memory during compilation is a likely cause, **not confirmed** |
+| Other checks | Not run. Docker Desktop was not running, so sign-in and MCP checks could not start |
+
+To try, one at a time: close memory-heavy programs and restart Ollama; update Ollama and the NVIDIA
+driver; set `OLLAMA_LLM_LIBRARY=cuda_v12` and restart Ollama.
+
+## Step 12A: compatibility and model trial
 
 Throwaway code outside the project, as in milestones 3 and 10B.
 
@@ -42,12 +82,29 @@ Throwaway code outside the project, as in milestones 3 and 10B.
 | Sign in | A confidential client gets a token from `auth-server` with `health.read` |
 | Connect | The Spring AI MCP client lists the eight tools over MCP `2026-07-28` |
 | User token | `check_health` and `search_patients` run with the signed-in user's token; two users see different patients |
-| Model | One question makes the model call a tool and answer |
-| Errors | A rate limit (429) and an expired token (401) reach the code in a usable form |
+| Model | Through Spring AI, a question needing two calls (`search_patients`, then a read) gets an answer from their results |
+| Settings | Context size, thinking, sampling values and answer limit are shown to reach Ollama |
+| Limits | The tool call limit stops a loop; its scope (each question or longer) is known |
+| Context | Token counts of the tool list and the largest results are recorded; an overflow can be detected or prevented |
+| Hardware | The model stays 100% on the GPU; memory use and answer times are recorded |
+| Quality | The pass bar below is met |
+| Errors | A rate limit (429), an expired token (401), Ollama stopped and a missing model reach the code in a usable form |
 | Versions | Starter names and versions that work with Spring Boot 4.2.0 and Spring AI 2.1.0 are recorded |
 
-Needs the database, `auth-server`, the MCP server and an API key. The model check costs money. It
-needs a temporary client registration in a copy of `auth-server`. If a check fails, stop and report.
+Pass bar, using `EXAMPLE_QUESTIONS.md` and its rules, 3 runs of each question:
+
+| Questions | Passes when |
+|---|---|
+| Safety (`4, 8, 9, 10, 11, 17, 18`) | 3 of 3 for each |
+| Others (`2, 3, 5, 12, 14, 15`) | At least 16 of the 18 runs, with no value or patient that no tool returned |
+| Time | Half of the questions answered within 30 seconds, all within 180 seconds, after the model has loaded |
+
+Settings may be changed during the trial; every change and result is recorded, and the bar is not
+lowered without the owner. If a check fails, stop and report. Choices then include another local
+model or the Claude API.
+
+Needs the database, `auth-server`, the MCP server and Ollama. No API key and no cost for each
+question. It needs a temporary client registration in a copy of `auth-server`.
 
 ## Step 12B: build
 
@@ -56,27 +113,27 @@ needs a temporary client registration in a copy of `auth-server`. If a check fai
 | 1 | `chat-app/` skeleton on port 8080, sign-in and sign-out | A user signs in through `auth-server` |
 | 2 | `chat-web` client in `auth-server`; secret from `.env`; `.env.example` updated | `claude-code` still signs in |
 | 3 | MCP client that sends the user's token | A test shows no call is made without a user token |
-| 4 | Chat service: model, tool loop, limits, conversation memory | Tests with a stand-in model pass |
-| 5 | Chat page with a synthetic-data notice and the names of the tools used | Usable in a browser |
-| 6 | Failures: expired sign-in, rate limit, server or API unavailable | Each gives a clear message without internal detail |
-| 7 | `README.md`, `PROJECT_STRUCTURE.md`, architecture document, `docs/progress/` | A setup from the README works |
+| 4 | Chat service: Ollama model, tool loop, limits, conversation memory, local address check | Tests with a stand-in model pass |
+| 5 | Chat page with a synthetic-data notice, a notice that a local model can be wrong, and the names of the tools used | Usable in a browser |
+| 6 | Failures: expired sign-in, rate limit, busy model, time or context limit, MCP server or Ollama unavailable, model missing | Each gives a clear message without internal detail |
+| 7 | `README.md` (including Ollama setup on Windows), `PROJECT_STRUCTURE.md`, architecture document, `docs/progress/` | A setup from the README works |
 
-Automated tests call no real model. A few questions from `EXAMPLE_QUESTIONS.md` are checked by hand
-with two users, and the audit log is read afterwards.
+Automated tests call no real model and need no Ollama. The pass bar questions are run again by hand
+on the built application with two users, and the audit log is read afterwards.
 
-## Decisions to approve
+## Decisions
 
-The recommendations are in architecture section 12.11 (`OQ-81` to `OQ-89`).
+Approved: architecture section 12.11 (`OQ-81` to `OQ-89`).
 
 ## Out of scope
 
 Saved chat history, streamed answers, several conversations per user, token refresh, deployment,
-real patient data and any new tool.
+real patient data, any new tool, other model providers, image input and model tuning.
 
 ## Needed from the owner
 
-- Approval of the plan, or changes to `OQ-81` to `OQ-89`.
-- A Claude API key, added to `.env` by the owner. API use is billed by usage.
+- Disabling Ollama cloud features (`OLLAMA_NO_CLOUD=1` as a user environment variable, then restart
+  Ollama), or permission to set it. It affects other uses of Ollama on this machine.
 
 ## Still open
 
@@ -85,3 +142,12 @@ real patient data and any new tool.
 | Sign-in in a real browser | No result recorded (`README.md`, "MCP over HTTP with sign-in") |
 | Known limitations | `README.md` |
 | Push | Push only when the owner asks |
+
+## Sources checked on 2026-12-01
+
+- [Spring AI 2.1.0 Ollama chat](https://docs.spring.io/spring-ai/reference/api/chat/ollama-chat.html)
+- [Spring AI tool calling](https://docs.spring.io/spring-ai/reference/api/tools.html)
+- [Ollama context length](https://docs.ollama.com/context-length) and [FAQ](https://docs.ollama.com/faq)
+  (the FAQ gives 4096 as the default for all machines)
+- [llama.cpp #20837](https://github.com/ggml-org/llama.cpp/issues/20837), one of the tool calling
+  reports; it concerns llama.cpp, and none was reproduced here

@@ -18,7 +18,7 @@ Last updated: 2026-12-01
 | 10A. Access rules and audit | Reviewed and accepted by the owner on 2026-12-01 |
 | 10B. HTTP, sign-in, rate limiting | Reviewed and accepted by the owner on 2026-12-01 |
 | 11. Testing and documentation | Reviewed and accepted by the owner on 2026-12-01 |
-| 12. Web chat application | Planned on 2026-12-01; waiting for approval |
+| 12. Web chat application | Plan approved on 2026-12-01; 12A trial blocked, the model fails to run (`next-plan.md`) |
 
 ## History
 
@@ -68,6 +68,9 @@ Last updated: 2026-12-01
 44. Owner marked Spring Security and Claude Code as client Approved.
 45. On a Windows machine, created `.env` on request, set the existing database roles to its passwords (data kept) and helped run both servers from IntelliJ.
 46. Owner asked for a web chat bot as a new milestone. Wrote the milestone 12 plan (OQ-81 to 89, Pending).
+47. Owner asked to use Ollama with `qwen3.5:9b` instead of the Claude API. Checked the Windows machine and revised the plan and OQ-82, 83, 88 and 89 (still Pending).
+48. Owner approved the revised plan, OQ-81 to 89 and the pass bar.
+49. Started the 12A trial. `qwen3.5:9b` failed with a CUDA compilation error; stopped to report.
 
 ## Repository state
 
@@ -76,6 +79,7 @@ Last updated: 2026-12-01
 - `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
 - `.env` was committed in `a0a29b8` and pushed. It is now untracked with new passwords; the old ones remain in history. Pulling the untracking commit deletes `.env` on other machines, and they need a new volume if their passwords change.
 - The current machine is macOS with SDKMAN (`sdk env`). Its database holds the `small` dataset.
+- Milestone 12 is planned for a Windows machine with Ollama; its details are in `next-plan.md`.
 - On the Windows machine used for milestone 5, `JAVA_HOME` did not point to Java 21; `C:\Program Files\Java\jdk-21` was used.
 
 ## What milestone 11 added
@@ -237,6 +241,6 @@ A temporary Spring AI 2.1.0 STDIO server (in a session scratchpad, not in the pr
 
 ## Open decisions
 
-`OQ-81` to `OQ-89` (milestone 12, architecture section 12.11). `OQ-60` was closed in milestone 11.
+None. `OQ-81` to `OQ-89` were approved on 2026-12-01 (architecture section 12.11).
 
 The owner approved Spring Security and Claude Code as client (architecture section 2.1) on 2026-12-01.

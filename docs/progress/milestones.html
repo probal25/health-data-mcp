@@ -139,13 +139,14 @@
     </section>
 
     <section class="card milestone" id="m12">
-        <h2>12. Web chat application <span class="badge proposed">Proposed</span></h2>
+        <h2>12. Web chat application <span class="badge next">Approved</span></h2>
         <dl>
             <dt>Objective</dt><dd>Ask questions on a web page, with the same access rules and audit log.</dd>
-            <dt>Plan</dt><dd>12A: a throwaway trial of sign-in, the MCP client and one model call. 12B: a separate <code>chat-app</code> with sign-in, a tool loop, limits and a chat page.</dd>
+            <dt>Plan</dt><dd>12A: a throwaway trial of sign-in, the MCP client and the local model <code>qwen3.5:9b</code> on Ollama, with a pass bar for answers and speed. 12B: a separate <code>chat-app</code> with sign-in, a tool loop, limits and a chat page.</dd>
             <dt>Done when</dt><dd>Two signed-in users get answers only about assigned patients, and the audit log names them.</dd>
-            <dt>Needs</dt><dd>Approval of <code>OQ-81</code> to <code>OQ-89</code> and a Claude API key, billed by usage.</dd>
-            <dt>Left out</dt><dd>Saved history, streamed answers, token refresh, deployment and new tools.</dd>
+            <dt>Needs</dt><dd>Ollama with its cloud features disabled. The plan and <code>OQ-81</code> to <code>OQ-89</code> were approved on 2026-12-01.</dd>
+            <dt>Not yet known</dt><dd>Whether the model answers well and fast enough on this machine.</dd>
+            <dt>Left out</dt><dd>Saved history, streamed answers, token refresh, deployment, other model providers and new tools.</dd>
         </dl>
     </section>
 </main>

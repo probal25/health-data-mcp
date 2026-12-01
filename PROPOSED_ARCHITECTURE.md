@@ -4,7 +4,7 @@
 |---|---|
 | **Document status** | The decisions in section 12 are approved (2026-11-30 and 2026-12-01). Anything still marked Proposed is not confirmed |
 | **Date** | 2026-12-01 |
-| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented and accepted on 2026-12-01. Milestone 10B (sign-in over HTTP) implemented and accepted on 2026-12-01. Milestone 11 (testing and documentation) implemented and accepted on 2026-12-01. Milestone 12 (web chat application) planned on 2026-12-01, not approved. |
+| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented and accepted on 2026-12-01. Milestone 10B (sign-in over HTTP) implemented and accepted on 2026-12-01. Milestone 11 (testing and documentation) implemented and accepted on 2026-12-01. Milestone 12 (web chat application) planned and approved on 2026-12-01, not built. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -1377,7 +1377,7 @@ Split out a separate service only for a concrete reason, such as independent sca
 
 ## 12. Open Questions and Pending Decisions
 
-Sections 12.1 to 12.10 record approved decisions. Section 12.11 lists the pending ones.
+Sections 12.1 to 12.11 record approved decisions. No decision is pending.
 
 ### 12.1 Approved schema decisions (2026-11-30)
 
@@ -1527,21 +1527,21 @@ Approved with the milestone 8 plan:
 | OQ-79 | Defects found by new tests | Small ones fixed within the milestone; design or tool behaviour changes asked first | Record only | |
 | OQ-80 | Built and accepted proposals | Section 8.1, section 9, the tool catalogue and the roadmap approved | Leave as Proposed | |
 
-### 12.11 Pending
+### 12.11 Approved web chat decisions (milestone 12, 2026-12-01)
 
-Milestone 12, web chat application (planned 2026-12-01). The plan is in `.ai-task/next-plan.md`.
+Planned on 2026-12-01, revised the same day for a local model (Ollama with `qwen3.5:9b`) and approved by the owner. The plan and the trial's pass bar are in `.ai-task/next-plan.md`.
 
-| ID | Question | Recommendation (**Pending**) | Alternatives | Trade-off of the recommendation |
+| ID | Question | Decision (**Approved**) | Alternatives not chosen | Trade-off |
 |---|---|---|---|---|
 | OQ-81 | Where does the chat application live? | A separate Maven project, `chat-app/`, on port 8080 | A profile in the MCP server | A third process to start |
-| OQ-82 | Model and MCP libraries | Spring AI for both, if the trial passes | The Anthropic Java SDK with the MCP Java SDK | Less control over the tool loop |
-| OQ-83 | Which model? | `claude-opus-5-5`, set in configuration | `claude-sonnet-5-5`, which costs less (check current prices) | Higher cost for each question |
+| OQ-82 | Model and MCP libraries | Spring AI for both (`spring-ai-starter-model-ollama` and its MCP client), with its tool loop, if the trial passes | A hand-written tool loop in Spring AI; calling the Ollama API directly with the MCP Java SDK | Less control over the tool loop; Ollama settings are limited to what Spring AI passes on |
+| OQ-83 | Which model? | `qwen3.5:9b` on Ollama, as the owner asked, set in configuration; thinking off, context 16,384 tokens and low temperature as starting values; kept only if the 12A pass bar is met | Thinking on; another local model; the Claude API | Free and local, but expected to be slower and less reliable than the Claude models tried in milestone 9 |
 | OQ-84 | User interface | One page with plain HTML and a little JavaScript; the whole answer at once | A frontend framework; streamed answers | The user waits without partial text |
 | OQ-85 | How is the application registered for sign-in? | A confidential client `chat-web` with PKCE; its secret in `.env` | A public client | One more secret to set |
 | OQ-86 | When the token expires (1 hour) | Ask the user to sign in again | Refresh tokens | Interrupts long use |
 | OQ-87 | Conversation memory | In memory for each session, limited in length, removed at sign-out; nothing stored | Store in a database | A restart loses chats |
-| OQ-88 | Cost and abuse limits | Limits on question length, tool calls for each question, answer length and questions per minute; values set in 12B | Rely on the MCP server's rate limit | More code and settings |
-| OQ-89 | API key | `ANTHROPIC_API_KEY` in `.env`, read only by `chat-app` | An environment variable only | A paid secret in a local file |
+| OQ-88 | Capacity and abuse limits | One question at a time for the whole application, others told it is busy; starting values of 1,000 characters for each question, 8 tool calls, 1,024 answer tokens and 180 seconds; history trimmed to fit the context; no answer from silently cut input. Values confirmed in 12A | A waiting queue; a limit of questions per minute; rely on the MCP server's rate limit | A second user must retry; long questions or results are refused |
+| OQ-89 | How is the model reached and kept local? | Ollama at `http://localhost:11434`; `chat-app` refuses to start with an address that is not this machine; Ollama cloud features disabled; the model downloaded by hand, never by the application; no API key | Any configured address; download the model at startup | Ollama on another machine is not possible; one more setup step; local programs can use Ollama without signing in |
 
 ---
 
@@ -1565,9 +1565,9 @@ Milestone 12, web chat application (planned 2026-12-01). The plan is in `.ai-tas
 | 10A | **Access rules and audit:** controlled and recorded access | Patient-level policy, assignments, audit log | Authorization design, least privilege, transactions | Authorization matrix passes; refusals are in the audit log |
 | 10B | **Sign-in over HTTP:** known callers | Streamable HTTP, Spring Authorization Server, rate limiting | OAuth concepts, Spring Security, threat modelling | Matrix passes over HTTP; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
-| 12 | **Web chat application (Proposed):** questions in a browser | Separate `chat-app/` with sign-in, a model and an MCP client | Tool loops, token handling in a client, model cost and prompt injection | Two signed-in users get answers only about assigned patients, and the audit log names them |
+| 12 | **Web chat application:** questions in a browser | Separate `chat-app/` with sign-in, a local model and an MCP client | Tool loops, token handling in a client, limits of local models and prompt injection | Two signed-in users get answers only about assigned patients, and the audit log names them |
 
-**Next step:** approve the milestone 12 plan (`OQ-81` to `OQ-89`). It adds a user interface and model calls, which were out of scope for the initial version (section 1). The MCP server itself still calls no model.
+**Next step:** the milestone 12A trial; the plan (`OQ-81` to `OQ-89`) is approved. It adds a user interface and model calls, which were out of scope for the initial version (section 1). The MCP server itself still calls no model.
 
 ---
 
