@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "health-data": {
+      "command": "${JAVA_HOME}/bin/java",
+      "args": [
+        "-jar",
+        "target/health-data-mcp-0.1.0-SNAPSHOT.jar",
+        "--spring.profiles.active=stdio"
+      ]
+    }
+  }
+}

@@ -4,7 +4,7 @@
 |---|---|
 | **Document status** | Schema design, project setup, migration, retrieval and synthetic data decisions approved on 2026-11-30; other areas awaiting review |
 | **Date** | 2026-12-01 |
-| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. |
+| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented on 2026-12-01, awaiting review. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -15,7 +15,7 @@
 | **Proposed** | A recommendation in this document that has not been confirmed |
 | **Pending** | An open decision, listed in [section 12](#12-open-questions-and-pending-decisions) as `OQ-n` |
 
-The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2, the migration decisions in section 12.3, the retrieval decisions in section 12.4, the synthetic data decisions in section 12.5 and the MCP server decisions in section 12.6 were accepted on 2026-11-30, and the tool decisions in section 12.7 on 2026-12-01. Anything else not marked **Approved** is not final.
+The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2, the migration decisions in section 12.3, the retrieval decisions in section 12.4, the synthetic data decisions in section 12.5 and the MCP server decisions in section 12.6 were accepted on 2026-11-30, the tool decisions in section 12.7 on 2026-12-01 and the connection decisions in section 12.8 on 2026-12-01. Anything else not marked **Approved** is not final.
 
 ## Table of Contents
 
@@ -236,6 +236,22 @@ Limitations:
 - An unknown argument name is ignored. A misspelt `testType` returns every test; the response then names no test.
 - There is no rate limiting (`OQ-50`).
 - The search filters matches through the access policy after the query. Milestone 10 should move that filter into the query, or the "truncated" flag could count refused patients.
+
+### 2.10 Milestone 9 results (2026-12-01)
+
+| Check | Result |
+|---|---|
+| `./mvnw clean verify` on Java 21 | Passed: 459 tests |
+| Database recreated with new passwords (`OQ-56`) | Migrated and loaded: 50 patients, `small`, as of 2026-11-30 |
+| `claude --strict-mcp-config --mcp-config mcp/claude-code.json --tools ""`, Claude Code 2.1.333 | `${JAVA_HOME}` expanded; the server connected; only its eight tools were offered |
+| 19 example questions in 33 headless sessions, `claude-sonnet-5-5` | All passed, safety questions 3 of 3; no description, instruction or notice changed |
+| After the sessions | No server process remained |
+
+Findings:
+
+- Only the newest 100 diagnoses can be retrieved (`SYN-000005` has 144): there is no paging or date filter. The model said so each time. Whether to add one is `OQ-60`.
+- Claude Code still knows about the project folder and its own memory when built-in tools are disabled.
+- Not tried: an interactive session, the `claude mcp add` command, Windows and other models.
 
 ---
 
@@ -1326,11 +1342,28 @@ Approved with the milestone 8 plan:
 - Tools are annotated read-only and declare output schemas.
 - Medication, diagnosis and lab responses carry a `notice` stating their caveat.
 
+### 12.8 Approved connection decisions (milestone 9, 2026-12-01)
+
+| ID | Question | Approved decision | Alternatives not chosen | Revisit if |
+|---|---|---|---|---|
+| OQ-54 | How are model answers checked? | A manual checklist | A script; automated evaluation | Checks are repeated often |
+| OQ-55 | Shared client configuration | Committed `mcp/claude-code.json`; `.mcp.json` stays ignored | `claude mcp add` only; tracking `.mcp.json` | Another client needs configuration |
+| OQ-56 | `.env` had been committed and pushed | Untracked, ignored and passwords changed; history not rewritten | Rewriting history | The old passwords protect anything else |
+| OQ-57 | Where are the example questions? | `EXAMPLE_QUESTIONS.md` | Inside `README.md` | |
+| OQ-58 | How is a check isolated? | New session for each question, built-in tools disabled, only this server | A normal session | |
+| OQ-59 | When does a check pass? | Every question; safety questions 3 of 3 | One run each | |
+
+### 12.9 Pending
+
+| ID | Question | Options | Recommendation |
+|---|---|---|---|
+| OQ-60 | Should records beyond the 100 newest be retrievable? | Keep the limit; add a date filter; add paging | Keep it until a real need appears: the limit also restricts bulk retrieval |
+
 ---
 
 ## 13. Implementation Roadmap
 
-**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 8 are accepted (sections 2.4 to 2.9). Milestone 9 onward has not started.
+**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 8 are accepted (sections 2.4 to 2.9). Milestone 9 is implemented and awaits review (section 2.10). Milestone 10 onward has not started.
 
 > **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
 
@@ -1348,7 +1381,7 @@ Approved with the milestone 8 plan:
 | 10 | **Security and authorization:** controlled access | Authentication, patient-level policy, audit log, safe errors | OAuth concepts, Spring Security, threat modelling | Authorization matrix passes; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 
-**Next step:** plan milestone 9 (connect Claude Code). Implementation waits for your approval.
+**Next step:** review milestone 9. Then plan milestone 10 (security and authorization); implementation waits for your approval.
 
 ---
 

@@ -1,4 +1,6 @@
 target/
+# Local passwords, see .env.example
+.env
 # IDE build output
 out/
 .idea/

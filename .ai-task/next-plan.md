@@ -1,27 +1,31 @@
-# Next Plan: Milestone 9, Connect Claude Code
+# Next Plan: Review Milestone 9, then Milestone 10
+
+## First
+
+| Step | Owner action |
+|---|---|
+| Review milestone 9 | Read the results in `EXAMPLE_QUESTIONS.md`; try an interactive session |
+| Decide `OQ-60` | See architecture section 12.9 |
+| Commit | Only when asked |
+
+## Milestone 10: Security and authorization
 
 **Status: draft summary. Not approved.** Refine it, show it to the owner and wait for approval.
 
-## Objective
+Done when (architecture section 13): the authorization matrix passes; unauthorized access is refused and logged.
 
-End-to-end use from Claude Code.
-
-## Done when
-
-Example questions produce correct tool calls and answers.
-
-## Scope
-
-| Include | Exclude |
+| Include | Source |
 |---|---|
-| Documented local configuration | HTTP and authentication (milestone 10) |
-| Example questions with expected tool calls | New tools or schema changes, unless a question shows a gap |
-| Reviewing tool descriptions against real model behaviour | Writing data |
+| Streamable HTTP with authentication | `OQ-4` |
+| Patient-level policy replacing `LocalDeveloperAccessPolicy` and `ToolCaller` | `OQ-18` |
+| Audit log | `OQ-3` |
+| Rate limiting | `OQ-50` |
+| Search access filter moved into the query | Section 2.9 |
+| Revisit oversized-number errors | `OQ-53` |
 
-## Questions to settle in the plan
-
-| Question | Suggestion |
+| Question to settle in the plan | Note |
 |---|---|
-| Where are the example questions kept? | A document in the repository, reviewed when descriptions change |
-| Shared client configuration | `.mcp.json` is ignored by Git; consider an example file without machine paths |
-| How are answers checked? | A manual checklist first |
+| Which identity provider for local development? | |
+| Who may read which patient? | Needs a data model and a migration |
+| Does STDIO remain beside HTTP? | `EXAMPLE_QUESTIONS.md` and `mcp/claude-code.json` use it |
+| Is this one milestone or several? | The scope is large |

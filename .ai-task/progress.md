@@ -14,7 +14,7 @@ Last updated: 2026-12-01
 | 6. Synthetic data | Reviewed and accepted by the owner on 2026-11-30 |
 | 7. MCP server | Reviewed and accepted by the owner on 2026-12-01 |
 | 8. Initial tools | Reviewed and accepted by the owner on 2026-12-01 |
-| 9. Connect Claude Code | **Next**: not planned in detail or approved |
+| 9. Connect Claude Code | Implemented 2026-12-01; **awaiting the owner's review** |
 | 10 and 11 | Not started |
 
 ## History
@@ -44,14 +44,27 @@ Last updated: 2026-12-01
 23. Built step 1 (`get_lab_results`). Stopped to report OQ-53.
 24. Owner approved option A for OQ-53. Built steps 2 to 4.
 25. Owner accepted milestone 8 and asked for it to be committed and pushed.
+26. Owner approved the milestone 9 plan (OQ-54 to 59).
+27. Built milestone 9: untracked `.env` and changed its passwords, recreated the database, added the client configuration and example questions, ran them.
 
 ## Repository state
 
 - Branch `develop`, with remote `origin`; milestones 3 to 8 are committed and pushed.
-- `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
-- **`.env` is tracked:** commit `a0a29b8` added it and removed it from `.gitignore`, and it was pushed. Raised with the owner on 2026-12-01; not yet changed.
-- On the machine used for milestone 5 there was no `.env` or project database volume. Follow "First run" in `README.md` to create them.
-- `JAVA_HOME` on that machine did not point to Java 21; `C:\Program Files\Java\jdk-21` was used.
+- Milestone 9 changes are **not committed**. `git rm --cached .env` is staged.
+- `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
+- `.env` was committed in `a0a29b8` and pushed. It is now untracked with new passwords; the old ones remain in history. Pulling the untracking commit deletes `.env` on other machines, and they need a new volume if their passwords change.
+- The current machine is macOS with SDKMAN (`sdk env`). Its database holds the `small` dataset.
+- On the Windows machine used for milestone 5, `JAVA_HOME` did not point to Java 21; `C:\Program Files\Java\jdk-21` was used.
+
+## What milestone 9 added
+
+| Path | Purpose |
+|---|---|
+| `mcp/claude-code.json` | Client configuration without machine paths |
+| `EXAMPLE_QUESTIONS.md` | 19 questions, pass rules and the 2026-12-01 results |
+| `.gitignore` | Ignores `.env` again |
+
+All questions passed with `claude-sonnet-5-5`; no code or description changed. The runner script was temporary and is not in the repository. Differences from the plan: question 16 asks about troponin; one pass rule was narrowed after the run (recorded in the results).
 
 ## What milestone 8 added
 
@@ -112,7 +125,9 @@ The sub-package layout is approved (architecture section 3.6).
 
 ## Last verification
 
-2026-12-01: `./mvnw clean verify` on Java 21: 459 tests passed. With a temporary Compose project (since removed), Claude Code 2.1.333 called all eight tools on the packaged jar. Details in architecture section 2.9.
+2026-12-01 (milestone 9): `./mvnw clean verify` passed 459 tests; 33 headless sessions passed (architecture section 2.10).
+
+2026-12-01 (milestone 8): `./mvnw clean verify` on Java 21: 459 tests passed. With a temporary Compose project (since removed), Claude Code 2.1.333 called all eight tools on the packaged jar. Details in architecture section 2.9.
 
 2026-11-30: With a temporary Compose project (since removed), Claude Code 2.1.332 called `check_health` on the packaged jar. Details in architecture section 2.8.
 
@@ -143,7 +158,6 @@ Ports 5432 and 5433 belong to the owner's other containers. Do not touch them.
 
 - Remove `mcp.stdio` when a Spring AI release fixes spring-ai #7490; keep `StdioProcessTests`.
 - A new tool follows the existing pattern: response record (`@Nullable` plus `NON_NULL` for empty values), `ToolErrorBoundary`, `ToolCaller`, read-only annotations, entries in `McpProtocolTests`, `ToolCallTests` and `DatabaseOutageTests`.
-- Milestone 9: example questions; check tool choice and how errors read to a model.
 - Milestone 10: replace `LocalDeveloperAccessPolicy` and `ToolCaller`; add rate limiting (OQ-50); move the search access filter into the query; revisit OQ-53.
 
 ## MCP trial findings (milestone 3; applied at milestone 7)
@@ -162,6 +176,6 @@ A temporary Spring AI 2.1.0 STDIO server (in a session scratchpad, not in the pr
 
 ## Open decisions
 
-None pending.
+`OQ-60`: retrieval beyond the 100 newest records (recommendation: keep the limit).
 
 Still Proposed: Spring Security, Claude Code as client, tool catalogue, remaining security and testing proposals, roadmap.

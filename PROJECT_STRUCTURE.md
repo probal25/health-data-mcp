@@ -171,7 +171,9 @@ and hands it to `writer`.
 |---|---|
 | `pom.xml` | Build and dependencies |
 | `compose.yaml` | Local PostgreSQL |
-| `.env.example` | Template for local passwords |
+| `.env.example` | Template for local passwords; the `.env` copy is ignored by Git |
+| `mcp/claude-code.json` | Starts the packaged server from Claude Code |
+| `EXAMPLE_QUESTIONS.md` | Questions with expected tool calls and answers, and the results of checking them |
 | `docker/initdb/01-roles.sql` | Creates the owner, loader and read-only app roles |
 | `src/main/resources/application.yaml` | Default settings: connect as the read-only role |
 | `src/main/resources/application-migrate.yaml` | `migrate` profile: run Flyway as the owner |

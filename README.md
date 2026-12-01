@@ -4,7 +4,7 @@ Read-only retrieval of **synthetic** healthcare data through MCP.
 Design: [PROPOSED_ARCHITECTURE.md](PROPOSED_ARCHITECTURE.md).
 Purpose of each package and file: [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
-Current stage: milestone 8 (initial tools). Eight read-only MCP tools retrieve the synthetic data.
+Current stage: milestone 9 (connect Claude Code). Eight read-only MCP tools retrieve the synthetic data.
 
 The access policy currently allows every caller to read every synthetic patient. Keep the application local.
 
@@ -51,12 +51,29 @@ docker compose up -d --wait
 The `stdio` profile serves MCP revision `2026-07-28` over standard input and output, to a client
 that starts the process itself. It has no authentication: use it locally only.
 
+### Connect Claude Code
+
+The database must be migrated and loaded (see "First run"), and `JAVA_HOME` must point to a JDK 21.
+From the project root:
+
 ```sh
 docker compose up -d --wait
 ./mvnw package              # builds target/health-data-mcp-0.1.0-SNAPSHOT.jar
+claude --strict-mcp-config --mcp-config mcp/claude-code.json
 ```
 
-Register it with Claude Code, from the project root:
+Then ask, for example, to summarise the patient with MRN `SYN-000001`. `/mcp` shows the server and
+its tools. `--strict-mcp-config` leaves out every other configured MCP server.
+
+[mcp/claude-code.json](mcp/claude-code.json) holds no machine paths. It names the jar with its
+version, so update it when the version in `pom.xml` changes.
+
+To check how Claude Code uses the tools, follow [EXAMPLE_QUESTIONS.md](EXAMPLE_QUESTIONS.md). It
+also removes the built-in tools, so that answers can only come from this server.
+
+#### Register the server instead
+
+To have the server available without those options, register it once, from the project root:
 
 ```sh
 claude mcp add health-data -- "$JAVA_HOME/bin/java" \
@@ -69,8 +86,9 @@ In PowerShell, build with `.\mvnw.cmd package` and register on one line:
 claude mcp add health-data -- "$env:JAVA_HOME\bin\java.exe" -jar "$PWD\target\health-data-mcp-0.1.0-SNAPSHOT.jar" --spring.profiles.active=stdio
 ```
 
-Then ask Claude Code, for example, to summarise the patient with MRN `SYN-000001`. The database must
-be migrated and loaded (see "First run").
+The configuration file has been tried on macOS only, not on Windows.
+
+### Tools
 
 | Tool | Returns |
 |---|---|
