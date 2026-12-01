@@ -174,6 +174,10 @@ and hands it to `writer`.
 | `.env.example` | Template for local passwords; the `.env` copy is ignored by Git |
 | `mcp/claude-code.json` | Starts the packaged server from Claude Code |
 | `EXAMPLE_QUESTIONS.md` | Questions with expected tool calls and answers, and the results of checking them |
+| `docs/progress/index.html` | Visual tracker: status, current work and finished product |
+| `docs/progress/architecture.html` | Diagrams of how the parts communicate |
+| `docs/progress/milestones.html` | One section for each milestone |
+| `docs/progress/styles.css` | Shared style of the tracker |
 | `docker/initdb/01-roles.sql` | Creates the owner, loader and read-only app roles |
 | `src/main/resources/application.yaml` | Default settings: connect as the read-only role |
 | `src/main/resources/application-migrate.yaml` | `migrate` profile: run Flyway as the owner |

@@ -5,7 +5,8 @@
 | Item | Note |
 |---|---|
 | `OQ-60` | Pending; see architecture section 12.9 |
-| Push | Milestone 9 is not pushed; only when the owner asks |
+| Push | Milestone 9 and the visual tracker are not pushed; only when the owner asks |
+| Tracker | When milestone 10 is planned, fill in its section in `docs/progress/` |
 
 ## Scope
 

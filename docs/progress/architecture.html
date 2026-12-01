@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>How the parts communicate · Health Data MCP progress</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+    <h1>How the parts communicate</h1>
+    <p class="lead">As built on 2026-12-01, followed by the proposed target. There is one application, not several services over a network: its parts call each other as Java method calls.</p>
+    <nav aria-label="Pages">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html" aria-current="page">How the parts communicate</a>
+        <a href="milestones.html">Milestones</a>
+    </nav>
+</header>
+<main>
+    <h2>1. Big picture <span class="badge done">Built</span></h2>
+    <div class="flow">
+        <div class="node"><b>You</b><small>Ask a question in plain language</small></div>
+        <div class="arrow both">question and answer</div>
+        <div class="group">
+            <p class="title">Claude Code (MCP host)</p>
+            <div class="row">
+                <div class="node"><b>Model</b><small>Chooses a tool and writes the answer</small></div>
+                <div class="node"><b>MCP client</b><small>Speaks the protocol</small></div>
+            </div>
+        </div>
+        <div class="arrow both">MCP 2026-07-28: JSON-RPC over standard input and output</div>
+        <div class="group">
+            <p class="title">Health Data MCP Server (one Java 21, Spring Boot application)</p>
+            <div class="flow">
+                <div class="node"><b>mcp.stdio</b><small>Carries messages; closes the server when input ends</small></div>
+                <div class="arrow both">tool call and result</div>
+                <div class="node"><b>mcp: tools, input, response, error</b><small>Reads arguments, shapes responses, hides internal errors</small></div>
+                <div class="arrow both">caller and domain values</div>
+                <div class="node"><b>application: service</b><small>Use cases and limits</small></div>
+                <div class="arrow both">may this caller read this patient?</div>
+                <div class="node"><b>application: access</b><small><code>PatientAccess</code> asks <code>AccessPolicy</code></small></div>
+                <div class="arrow both">once allowed: repository interfaces</div>
+                <div class="node"><b>persistence</b><small>SQL through <code>JdbcClient</code></small></div>
+            </div>
+        </div>
+        <div class="arrow both">parameterized SQL as <code>healthdata_app</code> (select only)</div>
+        <div class="node"><b>PostgreSQL 18</b><small>Docker Compose, <code>localhost:5434</code>, synthetic data</small></div>
+    </div>
+    <p>Logs go to standard error, because standard output carries only protocol messages. Tool results reach the model provider, which is acceptable only because the data is synthetic.</p>
+
+    <h2>2. One question, step by step <span class="badge done">Built</span></h2>
+    <p>“What is the latest potassium result for patient <code>SYN-000002</code>?”</p>
+    <ol class="steps">
+        <li><span class="who">Claude Code → server</span><code>tools/list</code> returns each tool's name, description and schemas. The model reads them to choose.</li>
+        <li><span class="who">Model → <code>search_patients</code></span>Argument <code>mrn</code> = <code>SYN-000002</code>.</li>
+        <li><span class="who"><code>PatientTool</code> → <code>PatientSearchService</code></span>The service validates the MRN, <code>PatientRepository</code> finds it and <code>PatientAccess</code> filters what the caller may read. Result: <code>patientId</code> 2.</li>
+        <li><span class="who">Model → <code>get_lab_results</code></span>Arguments <code>patientId</code> = 2, <code>testType</code> = <code>2823-3</code> (potassium).</li>
+        <li><span class="who"><code>LabResultTool</code> → <code>LabResultService</code></span>Checks the code's shape.</li>
+        <li><span class="who"><code>LabResultService</code> → <code>PatientAccess</code></span>The policy is asked first, then the patient is loaded. A refused or unknown patient gives the same error.</li>
+        <li><span class="who"><code>LabResultService</code> → <code>LabResultRepository</code> → PostgreSQL</span>Finds the test, then this patient's results, newest first.</li>
+        <li><span class="who">Server → Claude Code</span><code>LabResultsResponse</code> with values, flags, a notice and a truncation indicator.</li>
+        <li><span class="who">Model → you</span>The newest sample is still pending; the last reported value is 3.1 mmol/L, flagged low.</li>
+    </ol>
+
+    <h2>3. Service map: what each tool uses <span class="badge done">Built</span></h2>
+    <div class="scroll">
+        <table class="map">
+            <thead><tr><th>Tool</th><th>Tool class</th><th>Service</th><th>Patient access</th><th>Repositories</th><th>Tables read</th></tr></thead>
+            <tbody>
+            <tr><td><code>check_health</code></td><td><code>HealthTool</code></td><td><code>HealthService</code></td><td>None: no patient data</td><td><code>DatabaseStatusRepository</code></td><td>None (<code>SELECT 1</code>)</td></tr>
+            <tr><td><code>search_patients</code></td><td><code>PatientTool</code></td><td><code>PatientSearchService</code></td><td>Filters matches</td><td><code>PatientRepository</code></td><td><code>patient</code></td></tr>
+            <tr><td><code>list_lab_tests</code></td><td><code>LabTestTool</code></td><td><code>LabTestCatalogService</code></td><td>None: no patient data</td><td><code>LabResultRepository</code></td><td><code>lab_test</code></td></tr>
+            <tr><td><code>get_patient_summary</code></td><td><code>PatientTool</code></td><td><code>PatientSummaryService</code></td><td>Required first</td><td><code>Encounter</code>, <code>Admission</code>, <code>Diagnosis</code>, <code>LabResult</code> and <code>MedicationOrder</code> repositories</td><td><code>patient</code>, <code>encounter</code>, <code>admission</code>, <code>diagnosis</code>, <code>diagnosis_code</code>, <code>lab_result</code>, <code>lab_test</code>, <code>medication</code>, <code>drug</code></td></tr>
+            <tr><td><code>get_admission_history</code></td><td><code>AdmissionTool</code></td><td><code>AdmissionService</code></td><td>Required first</td><td><code>AdmissionRepository</code></td><td><code>patient</code>, <code>encounter</code>, <code>admission</code></td></tr>
+            <tr><td><code>get_diagnosis_history</code></td><td><code>DiagnosisTool</code></td><td><code>DiagnosisService</code></td><td>Required first</td><td><code>DiagnosisRepository</code></td><td><code>patient</code>, <code>encounter</code>, <code>diagnosis</code>, <code>diagnosis_code</code></td></tr>
+            <tr><td><code>get_lab_results</code></td><td><code>LabResultTool</code></td><td><code>LabResultService</code></td><td>Required first</td><td><code>LabResultRepository</code></td><td><code>patient</code>, <code>encounter</code>, <code>lab_result</code>, <code>lab_test</code></td></tr>
+            <tr><td><code>get_medication_history</code></td><td><code>MedicationOrderTool</code></td><td><code>MedicationOrderService</code></td><td>Required first</td><td><code>MedicationOrderRepository</code></td><td><code>patient</code>, <code>encounter</code>, <code>medication</code>, <code>drug</code></td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p><code>PatientAccess</code> itself uses <code>PatientRepository</code>, which is why <code>patient</code> appears for every patient tool. All tools except <code>check_health</code> run inside <code>ToolErrorBoundary</code>.</p>
+
+    <h2>4. Other ways the application runs <span class="badge done">Built</span></h2>
+    <p>The same code starts in different profiles. Each connects with its own database role and, apart from <code>stdio</code>, exits when finished.</p>
+    <div class="grid">
+        <section class="card">
+            <h3><code>migrate</code></h3>
+            <div class="flow">
+                <div class="node"><b>Flyway</b><small>Four migration files</small></div>
+                <div class="arrow">as <code>healthdata_owner</code></div>
+                <div class="node"><b>Schema</b><small>Tables, indexes, triggers, grants</small></div>
+            </div>
+        </section>
+        <section class="card">
+            <h3><code>load</code></h3>
+            <div class="flow">
+                <div class="node"><b>loader</b><small>Scenario and generated patients</small></div>
+                <div class="arrow">as <code>healthdata_loader</code> (insert, update)</div>
+                <div class="node"><b>Empty database</b><small>One transaction</small></div>
+            </div>
+        </section>
+        <section class="card">
+            <h3><code>stdio</code></h3>
+            <div class="flow">
+                <div class="node"><b>MCP server</b><small>The picture in section 1</small></div>
+                <div class="arrow">as <code>healthdata_app</code> (select)</div>
+                <div class="node"><b>Loaded database</b></div>
+            </div>
+        </section>
+        <section class="card">
+            <h3>Default</h3>
+            <div class="flow">
+                <div class="node"><b>Connection check</b><small>Logs the database version</small></div>
+                <div class="arrow">as <code>healthdata_app</code></div>
+                <div class="node"><b>Database</b></div>
+            </div>
+        </section>
+    </div>
+
+    <h2>5. Which package may use which <span class="badge done">Built</span></h2>
+    <p><code>ArchitectureTests</code> fails the build if these rules are broken.</p>
+    <div class="scroll">
+        <table>
+            <thead><tr><th>Package</th><th>Responsibility</th><th>May use</th></tr></thead>
+            <tbody>
+            <tr><td><code>domain</code></td><td>What the healthcare data means</td><td>The JDK only</td></tr>
+            <tr><td><code>application</code></td><td>What the system does, and who may do it</td><td><code>domain</code></td></tr>
+            <tr><td><code>persistence</code></td><td>How data is read</td><td><code>domain</code>, <code>application.repository</code></td></tr>
+            <tr><td><code>mcp</code></td><td>How AI clients call the system</td><td><code>domain</code>, <code>application</code> except <code>repository</code></td></tr>
+            <tr><td><code>loader</code></td><td>Creates and writes synthetic data</td><td><code>domain</code>; nothing may use the loader</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2>6. The data <span class="badge done">Built</span></h2>
+    <p>Indented tables belong to the one above them.</p>
+    <ul class="tree">
+        <li><span class="table-name"><code>patient</code></span> a person receiving care
+            <ul>
+                <li><span class="table-name"><code>encounter</code></span> 0 or more contacts with the health system
+                    <ul>
+                        <li><span class="table-name"><code>admission</code></span> 0 or 1 inpatient stay</li>
+                        <li><span class="table-name"><code>diagnosis</code></span> 0 or more; each names one <span class="table-name"><code>diagnosis_code</code></span></li>
+                        <li><span class="table-name"><code>lab_result</code></span> 0 or more; each is of one <span class="table-name"><code>lab_test</code></span></li>
+                        <li><span class="table-name"><code>medication</code></span> 0 or more orders; each orders one <span class="table-name"><code>drug</code></span></li>
+                    </ul>
+                </li>
+            </ul>
+        </li>
+    </ul>
+
+    <h2>7. Target after milestone 10 <span class="badge proposed">Proposed</span></h2>
+    <p>A draft from the roadmap. The plan may change it, including whether the local STDIO route stays.</p>
+    <div class="flow">
+        <div class="node"><b>MCP client</b><small>Claude Code or another client</small></div>
+        <div class="arrow both">obtains a token</div>
+        <div class="node proposed"><b>Identity provider</b><small>New; which one is undecided</small></div>
+        <div class="arrow both">then the client calls the server: Streamable HTTP with the token</div>
+        <div class="group">
+            <p class="title">Health Data MCP Server</p>
+            <div class="flow">
+                <div class="node proposed"><b>HTTP transport, authentication, rate limit</b><small>New: who is calling?</small></div>
+                <div class="arrow both">identified caller</div>
+                <div class="node"><b>mcp tools</b><small>Existing</small></div>
+                <div class="arrow both">caller and domain values</div>
+                <div class="node"><b>application services</b><small>Existing</small></div>
+                <div class="arrow both">may this caller read this patient?</div>
+                <div class="node proposed"><b>Patient-level policy and audit log</b><small>Replaces “allow everything”; records access</small></div>
+                <div class="arrow both">repository interfaces</div>
+                <div class="node"><b>persistence</b><small>Existing</small></div>
+            </div>
+        </div>
+        <div class="arrow both">SQL: read clinical data, add audit entries</div>
+        <div class="node"><b>PostgreSQL</b><small>Needs new tables for access rules and audit</small></div>
+    </div>
+</main>
+<footer>
+    Taken from the source code and <code>PROPOSED_ARCHITECTURE.md</code> sections 3, 6, 8 and 13. Updated by hand.
+</footer>
+</body>
+</html>

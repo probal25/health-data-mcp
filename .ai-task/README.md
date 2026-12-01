@@ -36,3 +36,7 @@ A learning project: a read-only MCP server that retrieves **synthetic** healthca
 ## Keep these notes current
 
 At the end of each milestone, or before switching sessions, update `progress.md` and replace `next-plan.md`.
+
+Update the visual tracker in `docs/progress/` (HTML and CSS only) when a milestone is planned, built or accepted:
+the status and date on all three pages, the milestone's section in `milestones.html`, and `architecture.html`
+when communication between parts changes. New plans fill in their milestone section.

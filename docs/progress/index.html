@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Overview · Health Data MCP progress</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+    <h1>Health Data MCP Server</h1>
+    <p class="lead">A read-only server that lets an AI assistant look up <strong>synthetic</strong> healthcare data. Status as of 2026-12-01.</p>
+    <nav aria-label="Pages">
+        <a href="index.html" aria-current="page">Overview</a>
+        <a href="architecture.html">How the parts communicate</a>
+        <a href="milestones.html">Milestones</a>
+    </nav>
+</header>
+<main>
+    <ul class="legend">
+        <li><span class="badge done">Done</span> approved or accepted</li>
+        <li><span class="badge next">Next</span> to be planned</li>
+        <li><span class="badge proposed">Proposed</span> on the roadmap, not approved</li>
+        <li><span class="badge future">Future</span> idea, not committed</li>
+    </ul>
+
+    <h2>Progress: 9 of 11 milestones done</h2>
+    <div class="bar" role="img" aria-label="Milestones 1 to 9 done, 10 next, 11 proposed">
+        <span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="next"></span><span class="proposed"></span>
+    </div>
+    <ol class="roadmap">
+        <li><a class="done" href="milestones.html#m1"><strong>1. Domain model</strong><span class="badge done">Done</span></a></li>
+        <li><a class="done" href="milestones.html#m2"><strong>2. Database schema</strong><span class="badge done">Done</span></a></li>
+        <li><a class="done" href="milestones.html#m3"><strong>3. Project setup</strong><span class="badge done">Done</span></a></li>
+        <li><a class="done" href="milestones.html#m4"><strong>4. Migrations</strong><span class="badge done">Done</span></a></li>
+        <li><a class="done" href="milestones.html#m5"><strong>5. Repositories and services</strong><span class="badge done">Done</span></a></li>
+        <li><a class="done" href="milestones.html#m6"><strong>6. Synthetic data</strong><span class="badge done">Done</span></a></li>
+        <li><a class="done" href="milestones.html#m7"><strong>7. MCP server</strong><span class="badge done">Done</span></a></li>
+        <li><a class="done" href="milestones.html#m8"><strong>8. Tools</strong><span class="badge done">Done</span></a></li>
+        <li><a class="done" href="milestones.html#m9"><strong>9. Connect Claude Code</strong><span class="badge done">Done</span></a></li>
+        <li><a class="next" href="milestones.html#m10"><strong>10. Security and authorization</strong><span class="badge next">Next</span></a></li>
+        <li><a class="proposed" href="milestones.html#m11"><strong>11. Testing and documentation</strong><span class="badge proposed">Proposed</span></a></li>
+    </ol>
+
+    <h2>What we are doing now</h2>
+    <div class="grid">
+        <section class="card">
+            <h3>In progress</h3>
+            <p>No milestone is being built. This visual tracker was added after milestone 9.</p>
+        </section>
+        <section class="card next">
+            <h3>Up next <span class="badge next">Next</span></h3>
+            <p>Plan milestone 10, security and authorization. Nothing in it is approved yet.</p>
+        </section>
+        <section class="card">
+            <h3>Still open</h3>
+            <ul>
+                <li><code>OQ-60</code>: should records beyond the newest 100 be retrievable? Recommendation: keep the limit for now.</li>
+                <li>Milestone 9 and this tracker are committed but not pushed.</li>
+            </ul>
+        </section>
+    </div>
+
+    <h2>Built today and finished product</h2>
+    <div class="grid">
+        <section class="card done">
+            <h3>Built today <span class="badge done">Done</span></h3>
+            <ul>
+                <li>Claude Code asks questions on your own machine</li>
+                <li>The server runs as a local process (STDIO)</li>
+                <li>Eight read-only tools</li>
+                <li>PostgreSQL with 9 tables of synthetic data</li>
+                <li>A patient access check that currently <strong>allows everything</strong></li>
+                <li>459 automated tests and 19 example questions</li>
+            </ul>
+        </section>
+        <section class="card proposed">
+            <h3>Finished product, after milestones 10 and 11 <span class="badge proposed">Proposed</span></h3>
+            <ul>
+                <li>Everything built today, plus:</li>
+                <li>Access over the network (Streamable HTTP) with authentication</li>
+                <li>A rule for which caller may read which patient</li>
+                <li>An audit log of who read what</li>
+                <li>Rate limiting</li>
+                <li>Gap-filling and failure tests</li>
+                <li>A fresh setup that works from the documents alone</li>
+            </ul>
+        </section>
+    </div>
+
+    <h2>What the finished server answers</h2>
+    <div class="scroll">
+        <table>
+            <thead><tr><th>Question</th><th>Tool</th></tr></thead>
+            <tbody>
+            <tr><td>Is the server working?</td><td><code>check_health</code></td></tr>
+            <tr><td>Who is this patient?</td><td><code>search_patients</code></td></tr>
+            <tr><td>Which lab tests exist?</td><td><code>list_lab_tests</code></td></tr>
+            <tr><td>Give me a short picture of this patient</td><td><code>get_patient_summary</code></td></tr>
+            <tr><td>When were they in hospital?</td><td><code>get_admission_history</code></td></tr>
+            <tr><td>What diagnoses were recorded?</td><td><code>get_diagnosis_history</code></td></tr>
+            <tr><td>What were their lab results?</td><td><code>get_lab_results</code></td></tr>
+            <tr><td>What medication was ordered?</td><td><code>get_medication_history</code></td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p>It will not write data, use real patient data, call a language model itself or give clinical advice. It is not a medical or compliant system.</p>
+
+    <h2>Later ideas <span class="badge future">Future</span></h2>
+    <p>The design leaves room for these. None is committed or scheduled.</p>
+    <div class="grid faded">
+        <section class="card future"><h3>REST API</h3><p>Controllers call the same services.</p></section>
+        <section class="card future"><h3>Multiple agents</h3><p>Share services, with separate permissions.</p></section>
+        <section class="card future"><h3>Runtime LLM calls</h3><p>The server calls a model through Spring AI.</p></section>
+        <section class="card future"><h3>Health analytics</h3><p>Questions across many patients, de-identified.</p></section>
+        <section class="card future"><h3>More clinical data</h3><p>Allergies, vital signs, procedures, medication administration.</p></section>
+        <section class="card future"><h3>External systems</h3><p>FHIR or HL7 adapters.</p></section>
+    </div>
+</main>
+<footer>
+    A view of <code>PROPOSED_ARCHITECTURE.md</code> and <code>.ai-task/</code>, updated by hand. If they disagree, trust the architecture document and the code.
+</footer>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Milestones · Health Data MCP progress</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+    <h1>Milestone by milestone</h1>
+    <p class="lead">What each step set out to do and how it was checked. Status as of 2026-12-01.</p>
+    <nav aria-label="Pages">
+        <a href="index.html">Overview</a>
+        <a href="architecture.html">How the parts communicate</a>
+        <a href="milestones.html" aria-current="page">Milestones</a>
+    </nav>
+</header>
+<main>
+    <section class="card milestone" id="m1">
+        <h2>1. Finalize domain model <span class="badge done">Done</span></h2>
+        <dl>
+            <dt>Objective</dt><dd>Agree meanings and scope.</dd>
+            <dt>Delivered</dt><dd>Nine entities: patient, encounter, admission, diagnosis code, diagnosis, lab test, lab result, drug, medication order.</dd>
+            <dt>Checked by</dt><dd>Owner approval of the meaning and scope questions (2026-11-30).</dd>
+            <dt>Left out</dt><dd>Allergies and vital signs (<code>OQ-19</code>).</dd>
+        </dl>
+    </section>
+
+    <section class="card milestone" id="m2">
+        <h2>2. Finalize database schema <span class="badge done">Done</span></h2>
+        <dl>
+            <dt>Objective</dt><dd>Agree tables and rules.</dd>
+            <dt>Delivered</dt><dd>Approved schema, constraints and indexes.</dd>
+            <dt>Checked by</dt><dd>Owner approval (2026-11-30); first run in a database at milestone 4.</dd>
+        </dl>
+    </section>
+
+    <section class="card milestone" id="m3">
+        <h2>3. Project setup <span class="badge done">Done</span></h2>
+        <dl>
+            <dt>Objective</dt><dd>A runnable skeleton.</dd>
+            <dt>Delivered</dt><dd>Maven build, package layout, PostgreSQL in Docker Compose.</dd>
+            <dt>Checked by</dt><dd>Application connected on Java 21; 1 test passed; a throwaway trial server worked with Claude Code. Accepted 2026-11-30.</dd>
+        </dl>
+    </section>
+
+    <section class="card milestone" id="m4">
+        <h2>4. Database migrations <span class="badge done">Done</span></h2>
+        <dl>
+            <dt>Objective</dt><dd>A reproducible schema with least privilege.</dd>
+            <dt>Delivered</dt><dd>Four Flyway migrations; owner, loader and read-only application roles.</dd>
+            <dt>Checked by</dt><dd>185 tests, including constraints and concurrency. Accepted 2026-11-30.</dd>
+            <dt>Limitation</dt><dd>The application does not check at start-up that the schema is migrated.</dd>
+        </dl>
+    </section>
+
+    <section class="card milestone" id="m5">
+        <h2>5. Repositories and services <span class="badge done">Done</span></h2>
+        <dl>
+            <dt>Objective</dt><dd>Retrieval logic without MCP.</dd>
+            <dt>Delivered</dt><dd>SQL repositories, use cases, the patient access check and enforced package rules.</dd>
+            <dt>Checked by</dt><dd>302 tests; removing the access check made tests fail. Accepted 2026-11-30.</dd>
+            <dt>Limitation</dt><dd>The access policy allows everything. At most 100 records per list.</dd>
+        </dl>
+    </section>
+
+    <section class="card milestone" id="m6">
+        <h2>6. Synthetic data <span class="badge done">Done</span></h2>
+        <dl>
+            <dt>Objective</dt><dd>Realistic and safe data.</dd>
+            <dt>Delivered</dt><dd>A repeatable loader: 15 hand-written scenario patients plus generated ones; 50 or 2,000 patients.</dd>
+            <dt>Checked by</dt><dd>347 tests; 14 data rules on both sizes. Accepted 2026-11-30.</dd>
+            <dt>Limitation</dt><dd>Simpler than real data. Reference ranges and doses are illustrative.</dd>
+        </dl>
+    </section>
+
+    <section class="card milestone" id="m7">
+        <h2>7. MCP server <span class="badge done">Done</span></h2>
+        <dl>
+            <dt>Objective</dt><dd>A working protocol endpoint.</dd>
+            <dt>Delivered</dt><dd>STDIO server over MCP 2026-07-28 with the <code>check_health</code> tool and clean shutdown.</dd>
+            <dt>Checked by</dt><dd>366 tests; a Claude Code trial. Accepted 2026-12-01.</dd>
+            <dt>Limitation</dt><dd>Local use only, no authentication. Includes a workaround for a Spring AI defect.</dd>
+        </dl>
+    </section>
+
+    <section class="card milestone" id="m8">
+        <h2>8. Initial tools <span class="badge done">Done</span></h2>
+        <dl>
+            <dt>Objective</dt><dd>Useful retrieval.</dd>
+            <dt>Delivered</dt><dd>Seven more read-only tools with schemas, clinical notices, one error boundary and a 5-second query timeout.</dd>
+            <dt>Checked by</dt><dd>459 tests; every patient tool for every patient of the small dataset. Accepted 2026-12-01.</dd>
+            <dt>Limitation</dt><dd>No rate limiting (<code>OQ-50</code>). Very large whole numbers give a technical error message (<code>OQ-53</code>).</dd>
+        </dl>
+    </section>
+
+    <section class="card milestone" id="m9">
+        <h2>9. Connect Claude Code <span class="badge done">Done</span></h2>
+        <dl>
+            <dt>Objective</dt><dd>End-to-end use.</dd>
+            <dt>Delivered</dt><dd><code>mcp/claude-code.json</code> and <code>EXAMPLE_QUESTIONS.md</code>. Local passwords changed and <code>.env</code> removed from Git.</dd>
+            <dt>Checked by</dt><dd>459 tests; 19 questions in 33 sessions passed with <code>claude-sonnet-5-5</code>. Accepted 2026-12-01.</dd>
+            <dt>Limitation</dt><dd>One model and one client version. No interactive session, Windows or <code>claude mcp add</code> check.</dd>
+            <dt>Open</dt><dd><code>OQ-60</code>: records beyond the newest 100.</dd>
+        </dl>
+    </section>
+
+    <section class="card milestone next" id="m10">
+        <h2>10. Security and authorization <span class="badge next">Next</span></h2>
+        <p><strong>Not planned or approved.</strong> Draft from the roadmap.</p>
+        <dl>
+            <dt>Objective</dt><dd>Controlled access.</dd>
+            <dt>Draft scope</dt><dd>Streamable HTTP with authentication, patient-level policy, audit log, rate limiting, search filter moved into the query, revisit <code>OQ-53</code>.</dd>
+            <dt>Done when</dt><dd>The authorization matrix passes; unauthorized access is refused and logged.</dd>
+            <dt>To settle</dt><dd>Identity provider; who may read which patient; whether STDIO stays; one milestone or several.</dd>
+        </dl>
+    </section>
+
+    <section class="card milestone proposed" id="m11">
+        <h2>11. Testing and documentation <span class="badge proposed">Proposed</span></h2>
+        <p><strong>Not planned or approved.</strong> Draft from the roadmap.</p>
+        <dl>
+            <dt>Objective</dt><dd>Confidence and handover.</dd>
+            <dt>Draft scope</dt><dd>Gap-filling tests, failure tests, setup and architecture documents.</dd>
+            <dt>Done when</dt><dd>Agreed tests pass; a fresh setup works from the documents alone.</dd>
+        </dl>
+    </section>
+</main>
+<footer>
+    Details and decisions: <code>PROPOSED_ARCHITECTURE.md</code> sections 2, 12 and 13. Updated by hand.
+</footer>
+</body>
+</html>

@@ -3,6 +3,7 @@
 Read-only retrieval of **synthetic** healthcare data through MCP.
 Design: [PROPOSED_ARCHITECTURE.md](PROPOSED_ARCHITECTURE.md).
 Purpose of each package and file: [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+Visual progress tracker: open [docs/progress/index.html](docs/progress/index.html) in a browser.
 
 Current stage: milestone 9 (connect Claude Code). Eight read-only MCP tools retrieve the synthetic data.
 

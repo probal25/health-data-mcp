@@ -48,11 +48,13 @@ Last updated: 2026-12-01
 26. Owner approved the milestone 9 plan (OQ-54 to 59).
 27. Built milestone 9: untracked `.env` and changed its passwords, recreated the database, added the client configuration and example questions, ran them.
 28. Owner accepted milestone 9 and asked for it to be committed.
+29. Owner asked for visual progress tracking in HTML and CSS only and approved the plan. Built `docs/progress/`.
+30. Owner asked to fix two architecture document mismatches (sections 7.2 and 12) and to commit.
 
 ## Repository state
 
 - Branch `develop`, with remote `origin`.
-- Milestones 3 to 8 are pushed. Milestone 9 is committed but **not pushed**, so the remote still tracks `.env`.
+- Milestones 3 to 8 are pushed. Milestone 9 and the visual tracker are committed but **not pushed**, so the remote still tracks `.env`.
 - `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
 - `.env` was committed in `a0a29b8` and pushed. It is now untracked with new passwords; the old ones remain in history. Pulling the untracking commit deletes `.env` on other machines, and they need a new volume if their passwords change.
 - The current machine is macOS with SDKMAN (`sdk env`). Its database holds the `small` dataset.
