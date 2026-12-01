@@ -4,7 +4,7 @@ Read-only retrieval of **synthetic** healthcare data through MCP.
 Design: [PROPOSED_ARCHITECTURE.md](PROPOSED_ARCHITECTURE.md).
 Purpose of each package and file: [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 
-Current stage: milestone 7 (MCP server). The only MCP tool is `check_health`; no tool returns patient data yet.
+Current stage: milestone 8 (initial tools). Eight read-only MCP tools retrieve the synthetic data.
 
 The access policy currently allows every caller to read every synthetic patient. Keep the application local.
 
@@ -69,11 +69,22 @@ In PowerShell, build with `.\mvnw.cmd package` and register on one line:
 claude mcp add health-data -- "$env:JAVA_HOME\bin\java.exe" -jar "$PWD\target\health-data-mcp-0.1.0-SNAPSHOT.jar" --spring.profiles.active=stdio
 ```
 
-Then ask Claude Code to check the health of the server.
+Then ask Claude Code, for example, to summarise the patient with MRN `SYN-000001`. The database must
+be migrated and loaded (see "First run").
 
 | Tool | Returns |
 |---|---|
 | `check_health` | `status` and `database`, each `UP` or `DOWN` |
+| `search_patients` | At most 10 patients. Arguments: `mrn`, or `familyName` and `dateOfBirth` |
+| `list_lab_tests` | Lab tests with their LOINC codes |
+| `get_patient_summary` | A short picture of one patient. Argument: `patientId` |
+| `get_admission_history` | Inpatient stays. Arguments: `patientId`; optional `fromDate`, `toDate`, `limit` |
+| `get_diagnosis_history` | Recorded diagnoses. Arguments: `patientId`; optional `limit` |
+| `get_lab_results` | Results. Arguments: `patientId`; optional `testType` (LOINC code), `limit` |
+| `get_medication_history` | Medication orders. Arguments: `patientId`; optional `limit` |
+
+Lists are newest first, except the patient search and the test list, which are ordered by name.
+`limit` is 1 to 100, default 20. Dates are written `2026-11-30`.
 
 - Start the client from the project root, so that the server finds `.env`.
 - Run the jar, not `spring-boot:run`: Maven writes to standard output, which carries only protocol messages.

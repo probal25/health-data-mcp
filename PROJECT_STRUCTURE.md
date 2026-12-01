@@ -67,10 +67,12 @@ Plain Java records and enums, with no Spring or SQL.
 | | `AdmissionService` | Use case: admission history |
 | | `DiagnosisService` | Use case: diagnosis history |
 | | `LabResultService` | Use case: lab results, optionally for one test |
+| | `LabTestCatalogService` | Use case: which lab tests exist |
+| | `PatientSearchService` | Use case: find a patient by MRN, or name and birth date |
 | | `MedicationOrderService` | Use case: medication order history |
 | | `UnknownLabTestException` | The requested LOINC code does not exist |
 | | `HealthService` | Use case: can the database be reached? |
-| `access` | `PatientAccess` | The gate every use case passes before reading patient data |
+| `access` | `PatientAccess` | The gate every use case passes before reading or listing patient data |
 | | `AccessPolicy` | Interface: may this caller read this patient? |
 | | `LocalDeveloperAccessPolicy` | Current policy: allows everything, for local use only |
 | | `Caller` | Who is asking |
@@ -111,6 +113,19 @@ Tools only translate requests and results. `stdio` manages the process in the `s
 |---|---|---|
 | `tool` | `HealthTool` | The `check_health` tool |
 | | `HealthStatus` | Its response |
+| | `PatientTool` | The `search_patients` and `get_patient_summary` tools |
+| | `AdmissionTool` | The `get_admission_history` tool |
+| | `DiagnosisTool` | The `get_diagnosis_history` tool |
+| | `LabResultTool` | The `get_lab_results` tool |
+| | `LabTestTool` | The `list_lab_tests` tool |
+| | `MedicationOrderTool` | The `get_medication_history` tool |
+| `response` | `PatientSearchResponse`, `PatientSummaryResponse` | Responses of the patient tools |
+| | `AdmissionHistoryResponse`, `DiagnosisHistoryResponse`, `LabResultsResponse`, `MedicationHistoryResponse`, `LabTestListResponse` | Responses of the other tools, with their notices |
+| | `PatientInfo`, `EncounterEntry`, `AdmissionEntry`, `DiagnosisEntry`, `LabResultEntry`, `LabTestInfo`, `MedicationOrderEntry` | One item of a response; `EncounterEntry` cuts long free text |
+| `input` | `ToolCaller` | Who is calling |
+| | `DateInputs` | Reads date arguments |
+| `error` | `ToolErrorBoundary` | Turns failures into safe messages and logs unexpected ones |
+| | `ToolFailure` | A failed call, as shown to the client |
 | `stdio` | `StdioConfiguration` | Replaces the transport and refuses unsafe profile combinations |
 | | `StdioSessionLifecycle` | Keeps the process running until input ends, then closes the application |
 | | `EndOfInputStream` | Signals the end of standard input |
@@ -181,9 +196,13 @@ Paths are below `src/test/java/ws/probal/healthdata/`.
 | | `ServerCommand`, `RunningServer` | Start the server as a separate process |
 | `mcp` | `McpProtocolTests` | The MCP SDK client discovers, lists and calls |
 | | `StdioProcessTests` | Clean standard output, and when the process ends |
+| | `ToolCallTests` | Every tool on the synthetic dataset, and rejected calls |
 | | `DatabaseOutageTests` | A stopped database is reported without details |
 | | `McpStartupTests` | Only the `stdio` profile serves MCP |
-| `mcp.tool` | `HealthToolTests` | Response mapping |
+| `mcp.tool` | `HealthToolTests`, `LabResultToolTests`, `ClinicalToolTests` | Argument and response mapping |
+| `mcp.input` | `DateInputsTests` | Accepted and rejected dates |
+| `mcp.response` | `EncounterEntryTests` | The free-text length limit |
+| `mcp.error` | `ToolErrorBoundaryTests` | What the client sees and what is logged |
 | `mcp.stdio` | `EndOfInputStreamTests` | End of input is signalled once |
 | `application.service` | `HealthServiceTests` | The health use case |
 | `loader` | `SyntheticDataRuleTests` | Loaded data obeys every rule, and each rule detects a bad row |
@@ -196,10 +215,12 @@ Paths are below `src/test/java/ws/probal/healthdata/`.
 | `domain.patient` | `PatientTests` | Age calculation |
 | `domain.query` | `QueryRuleTests` | Date ranges, limits and truncation |
 | `application.service` | `UseCaseExampleTests` | The five use cases on the example data |
+| | `PatientSearchTests` | Search matching and limit, and the lab test list |
 | | `RetrievalBoundaryTests` | Limits, ordering, date boundaries, patient isolation |
 | | `AccessControlTests` | Every use case checks access first |
 | | `PatientSummarySnapshotTests` | A summary is consistent during concurrent writes |
 | `persistence.repository` | `QueryPlanTests` | Patient queries use indexes |
+| | `QueryTimeoutTests` | A query without an answer is cancelled |
 | `persistence.health` | `DatabaseConnectionTests` | The application connects |
 | `database` | `PatientAndCatalogConstraintTests` | Rules for patients and reference tables |
 | | `EncounterAndAdmissionConstraintTests` | Rules for encounters and admissions |

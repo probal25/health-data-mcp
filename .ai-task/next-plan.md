@@ -1,40 +1,27 @@
-# Next Plan: Milestone 8, Initial Tools
+# Next Plan: Milestone 9, Connect Claude Code
 
-**Status: draft summary. Not approved.** Refine it, show it to the owner and wait for approval.
+**Status: draft summary. Not approved.** First get the owner's review of milestone 8. Then refine this, show it and wait for approval.
 
 ## Objective
 
-Useful retrieval through MCP.
+End-to-end use from Claude Code.
 
 ## Done when
 
-Protocol and tool tests pass; limits and errors are verified.
+Example questions produce correct tool calls and answers.
 
 ## Scope
 
 | Include | Exclude |
 |---|---|
-| The tools of architecture section 7 over the existing services | HTTP and authentication (milestone 10) |
-| A way to find a `patientId` (OQ-1) | Client documentation and example questions (milestone 9) |
-| A way to list lab tests (OQ-17) | Writing data |
-| Input parsing, error mapping and response shapes | Audit logging (OQ-3) |
-
-## Design points to watch
-
-See "For milestone 8" in `progress.md`.
-
-- Tool descriptions are what the model reads; state caveats (orders are not administration, empty flag is not "normal", history is not current conditions).
-- Never pass exception messages from unexpected failures to the client.
-- Limit the length of free text (`SYN-000015`) and treat it as data.
-- Unknown and refused patients must look the same.
-- Output schemas for nested records, dates and missing values.
+| Documented local configuration | HTTP and authentication (milestone 10) |
+| Example questions with expected tool calls | New tools or schema changes, unless a question shows a gap |
+| Reviewing tool descriptions against real model behaviour | Writing data |
 
 ## Questions to settle in the plan
 
 | Question | Suggestion |
 |---|---|
-| OQ-1: patient search | Limited search by MRN, or family name plus birth date |
-| Which tools come first | One tool end to end, then the rest |
-| Listing lab tests | A small separate tool |
-| Maximum free-text length | To be proposed |
-| Rate limiting (section 7.1) | Decide whether it waits for milestone 10 |
+| Where are the example questions kept? | A document in the repository, reviewed when descriptions change |
+| Shared client configuration | `.mcp.json` is ignored by Git; consider an example file without machine paths |
+| How are answers checked? | A manual checklist first |

@@ -1,5 +1,6 @@
 package ws.probal.healthdata.application.access;
 
+import java.util.List;
 import java.util.Objects;
 
 import org.springframework.stereotype.Component;
@@ -30,5 +31,13 @@ public class PatientAccess {
             throw new PatientNotAccessibleException();
         }
         return patients.findById(patientId).orElseThrow(PatientNotAccessibleException::new);
+    }
+
+    /** The patients among those found that the caller may read, in the same order. */
+    public List<Patient> readable(Caller caller, List<Patient> found) {
+        Objects.requireNonNull(caller, "caller");
+        return found.stream()
+                .filter(patient -> policy.mayReadPatient(caller, patient.patientId()))
+                .toList();
     }
 }

@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
 ## Status
 
@@ -13,7 +13,7 @@ Last updated: 2026-11-30
 | 5. Repositories and services | Reviewed and accepted by the owner on 2026-11-30 |
 | 6. Synthetic data | Reviewed and accepted by the owner on 2026-11-30 |
 | 7. MCP server | Reviewed and accepted by the owner on 2026-12-01 |
-| 8. Initial tools | **Next**: not planned in detail or approved |
+| 8. Initial tools | Built on 2026-12-01; **awaiting the owner's review** |
 | 9 to 11 | Not started |
 
 ## History
@@ -39,13 +39,27 @@ Last updated: 2026-11-30
 19. Built milestone 7.
 20. On the owner's request, created `.env`, started, migrated and loaded the local database, built the jar and added PowerShell commands to `README.md`.
 21. Owner accepted milestone 7 and asked for it to be committed and pushed.
+22. Owner approved the milestone 8 plan with all recommendations (OQ-1, 47 to 52).
+23. Built step 1 (`get_lab_results`). Stopped to report OQ-53.
+24. Owner approved option A for OQ-53. Built steps 2 to 4.
 
 ## Repository state
 
-- Branch `develop`, with remote `origin`; milestones 3 to 7 are committed and pushed.
+- Branch `develop`, with remote `origin`; milestones 3 to 7 are committed and pushed. Milestone 8 work is not committed.
 - `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
 - On the machine used for milestone 5 there was no `.env` or project database volume. Follow "First run" in `README.md` to create them.
 - `JAVA_HOME` on that machine did not point to Java 21; `C:\Program Files\Java\jdk-21` was used.
+
+## What milestone 8 added
+
+| Path | Purpose |
+|---|---|
+| `src/main/java/.../mcp/{tool,response,input,error}/` | Seven tools, response records, input parsing, error boundary |
+| `.../application/service/{PatientSearchService,LabTestCatalogService}` | New use cases; `PatientAccess.readable` filters search matches |
+| `src/main/resources/application.yaml` | 5-second query timeout |
+| `src/test/java/...` | Tool, protocol, validation, outage, search and timeout tests |
+
+No differences from the milestone 8 plan, apart from the accepted limitation `OQ-53`.
 
 ## What milestone 7 added
 
@@ -95,7 +109,9 @@ The sub-package layout is approved (architecture section 3.6).
 
 ## Last verification
 
-`./mvnw clean verify` on Java 21: 366 tests passed. With a temporary Compose project (since removed), Claude Code 2.1.332 called `check_health` on the packaged jar. Details in architecture section 2.8.
+2026-12-01: `./mvnw clean verify` on Java 21: 459 tests passed. With a temporary Compose project (since removed), Claude Code 2.1.333 called all eight tools on the packaged jar. Details in architecture section 2.9.
+
+2026-11-30: With a temporary Compose project (since removed), Claude Code 2.1.332 called `check_health` on the packaged jar. Details in architecture section 2.8.
 
 ```sh
 sdk env
@@ -120,16 +136,12 @@ Ports 5432 and 5433 belong to the owner's other containers. Do not touch them.
 - The app does not check at startup that the schema is migrated.
 - A new patient use case must call `PatientAccess.require` first and be added to `AccessControlTests`.
 
-## For milestone 8
+## For later milestones (from milestone 8)
 
-- Spring AI passes unexpected tool exceptions to the client; map errors so that no internal details leak.
-- Add each tool to `McpProtocolTests`, which currently expects only `check_health`. Set read-only annotations: the defaults are destructive.
 - Remove `mcp.stdio` when a Spring AI release fixes spring-ai #7490; keep `StdioProcessTests`.
-- Tools build `Caller`, `DateRange` and `ResultLimit`, and map `InvalidRequestException`, `PatientNotAccessibleException` and `UnknownLabTestException` to tool errors.
-- Parsing date strings belongs to the tool layer.
-- Still to design: patient search (OQ-1), listing available lab tests (OQ-17), a length limit on free text.
-- Test data for these: `SYN-000013` and `SYN-000014` share a name; `SYN-000015` has long and instruction-like text.
-- Replace `LocalDeveloperAccessPolicy` at milestone 10.
+- A new tool follows the existing pattern: response record (`@Nullable` plus `NON_NULL` for empty values), `ToolErrorBoundary`, `ToolCaller`, read-only annotations, entries in `McpProtocolTests`, `ToolCallTests` and `DatabaseOutageTests`.
+- Milestone 9: example questions; check tool choice and how errors read to a model.
+- Milestone 10: replace `LocalDeveloperAccessPolicy` and `ToolCaller`; add rate limiting (OQ-50); move the search access filter into the query; revisit OQ-53.
 
 ## MCP trial findings (milestone 3; applied at milestone 7)
 
@@ -147,8 +159,6 @@ A temporary Spring AI 2.1.0 STDIO server (in a session scratchpad, not in the pr
 
 ## Open decisions
 
-| ID | Topic | Recommendation |
-|---|---|---|
-| OQ-1 | How users find a `patientId` (milestone 8) | Limited patient search |
+None pending.
 
 Still Proposed: Spring Security, Claude Code as client, tool catalogue, remaining security and testing proposals, roadmap.

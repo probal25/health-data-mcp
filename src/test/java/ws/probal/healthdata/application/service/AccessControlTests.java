@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -31,6 +32,7 @@ import ws.probal.healthdata.application.repository.MedicationOrderRepository;
 import ws.probal.healthdata.application.repository.PatientRepository;
 import ws.probal.healthdata.domain.patient.Patient;
 import ws.probal.healthdata.domain.patient.SexAtBirth;
+import ws.probal.healthdata.domain.query.Bounded;
 import ws.probal.healthdata.domain.query.DateRange;
 import ws.probal.healthdata.domain.query.InvalidRequestException;
 import ws.probal.healthdata.domain.query.ResultLimit;
@@ -47,6 +49,12 @@ class AccessControlTests {
     private final DiagnosisRepository diagnoses = mock();
     private final LabResultRepository labResults = mock();
     private final MedicationOrderRepository orders = mock();
+
+    private static final LocalDate BORN = LocalDate.parse("1968-03-14");
+
+    private static Patient patient(long id) {
+        return new Patient(id, "SYN-00000" + id, "Asha", "Testpatient", BORN, SexAtBirth.FEMALE);
+    }
 
     @FunctionalInterface
     interface UseCase {
@@ -72,6 +80,35 @@ class AccessControlTests {
 
     private static Arguments useCase(String name, UseCase useCase) {
         return Arguments.of(name, useCase);
+    }
+
+    @Test
+    void searchLeavesOutPatientsTheCallerMayNotRead() {
+        when(patients.findByFamilyNameAndBirthDate("Testpatient", BORN,
+                PatientSearchService.SEARCH_LIMIT))
+                .thenReturn(new Bounded<>(List.of(patient(7), patient(8)), true));
+        PatientAccess access = new PatientAccess((caller, id) -> id == 8, patients);
+
+        Bounded<Patient> found = new PatientSearchService(access, patients).search(CALLER,
+                Optional.empty(), Optional.of("Testpatient"), Optional.of(BORN));
+
+        assertThat(found).isEqualTo(new Bounded<>(List.of(patient(8)), true));
+    }
+
+    @Test
+    void aRefusedMatchLooksLikeNoMatch() {
+        when(patients.findByMrn("SYN-000007")).thenReturn(Optional.of(patient(7)));
+        when(patients.findByFamilyNameAndBirthDate("Testpatient", BORN,
+                PatientSearchService.SEARCH_LIMIT))
+                .thenReturn(new Bounded<>(List.of(patient(7)), true));
+        PatientSearchService search = new PatientSearchService(
+                new PatientAccess((caller, id) -> false, patients), patients);
+        Bounded<Patient> nothing = new Bounded<>(List.of(), false);
+
+        assertThat(search.search(CALLER, Optional.of("SYN-000007"), Optional.empty(),
+                Optional.empty())).isEqualTo(nothing);
+        assertThat(search.search(CALLER, Optional.empty(), Optional.of("Testpatient"),
+                Optional.of(BORN))).isEqualTo(nothing);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -124,8 +161,7 @@ class AccessControlTests {
 
     @Test
     void policyDecidesPerCallerAndPatient() {
-        Patient patient = new Patient(7, "SYN-000007", "Asha", "Testpatient",
-                LocalDate.parse("1968-03-14"), SexAtBirth.FEMALE);
+        Patient patient = patient(7);
         when(patients.findById(7)).thenReturn(Optional.of(patient));
         PatientAccess access = new PatientAccess(
                 (caller, id) -> caller.equals(CALLER) && id == 7, patients);

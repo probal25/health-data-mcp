@@ -12,6 +12,9 @@ public interface LabResultRepository {
 
     Optional<LabTest> findTest(String loincCode);
 
+    /** The test catalog, ordered by name. */
+    Bounded<LabTest> findTests(ResultLimit limit);
+
     /** Results for every test, newest first by collection time. */
     Bounded<LabResult> findByPatient(long patientId, ResultLimit limit);
 

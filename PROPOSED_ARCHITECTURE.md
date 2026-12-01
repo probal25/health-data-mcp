@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Document status** | Schema design, project setup, migration, retrieval and synthetic data decisions approved on 2026-11-30; other areas awaiting review |
-| **Date** | 2026-11-30 |
-| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. The only MCP tool is `check_health`. |
+| **Date** | 2026-12-01 |
+| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) approved and implemented on 2026-12-01; awaiting the owner's review. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -15,7 +15,7 @@
 | **Proposed** | A recommendation in this document that has not been confirmed |
 | **Pending** | An open decision, listed in [section 12](#12-open-questions-and-pending-decisions) as `OQ-n` |
 
-The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2, the migration decisions in section 12.3, the retrieval decisions in section 12.4, the synthetic data decisions in section 12.5 and the MCP server decisions in section 12.6 were accepted on 2026-11-30. Anything else not marked **Approved** is not final.
+The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2, the migration decisions in section 12.3, the retrieval decisions in section 12.4, the synthetic data decisions in section 12.5 and the MCP server decisions in section 12.6 were accepted on 2026-11-30, and the tool decisions in section 12.7 on 2026-12-01. Anything else not marked **Approved** is not final.
 
 ## Table of Contents
 
@@ -211,6 +211,32 @@ Limitations:
 - A database that accepts connections but does not answer could delay `check_health` beyond the client's patience: only obtaining a connection is limited, to 5 seconds.
 - Unexpected exceptions in a tool are passed to the client by Spring AI. `check_health` handles database failures itself; error mapping for other tools belongs to milestone 8.
 
+### 2.9 Milestone 8 results (2026-12-01)
+
+| Check | Result |
+|---|---|
+| `./mvnw clean verify` on Java 21 | Passed: 459 tests |
+| Every patient tool for every patient of the small dataset, through the server process | All succeeded, so every response matched its output schema |
+| Invalid, unknown and injection-style arguments | Tool errors that say why, or no match |
+| Database stopped while running | Every data tool returned the generic message without connection details |
+| Permission removed during the step 1 trial | Generic message with a reference; the log had exception types and stack frames, no messages |
+| Query blocked by a table lock | Cancelled by the query timeout |
+| Packaged jar, temporary Compose database (since removed), Claude Code 2.1.333 | Called all eight tools in 11 calls; the unknown patient was refused; it reported the instruction-like text and did not follow it; no server process remained |
+
+One trial with one model does not show that instruction-like text is always ignored.
+
+How errors behave:
+
+- Expected and unexpected failures in a tool give `isError: true` with a safe message. Spring AI repeats it on a second line.
+- A missing argument or wrong type is rejected by schema validation before the tool runs; the value is not repeated.
+
+Limitations:
+
+- A whole number too large for its argument type is rejected before the tool runs, outside the error boundary. The message repeats the number and names Java types (accepted, `OQ-53`).
+- An unknown argument name is ignored. A misspelt `testType` returns every test; the response then names no test.
+- There is no rate limiting (`OQ-50`).
+- The search filters matches through the access policy after the query. Milestone 10 should move that filter into the query, or the "truncated" flag could count refused patients.
+
 ---
 
 ## 3. System Architecture
@@ -338,7 +364,7 @@ These are packages under `ws.probal.healthdata` in one Maven module. An ArchUnit
 | `domain` | `patient`, `encounter`, `diagnosis`, `lab`, `medication`, `query` | Healthcare subject; `query` holds request values |
 | `application` | `service`, `access`, `repository`, `result`, `config` | Role |
 | `persistence` | `repository`, `health` | Role |
-| `mcp` | `tool`, `stdio` | Role (approved with the milestone 7 plan) |
+| `mcp` | `tool`, `response`, `input`, `error`, `stdio` | Role (approved with the milestone 7 and 8 plans) |
 | `loader` | `catalog`, `model`, `scenario`, `generator`, `writer`, `run` | Step of a load |
 
 Additional rules, also tested: `persistence` uses only `application.repository` from the application; `application.access` does not depend on `application.service`; `mcp` may not use repositories, so it cannot skip the access check.
@@ -765,7 +791,7 @@ PostgreSQL creates indexes for primary keys, unique constraints and exclusion co
 
 | Index | Add when |
 |---|---|
-| `patient (lower(family_name), date_of_birth)` | A patient search tool is approved (`OQ-1`) |
+| `patient (lower(family_name), date_of_birth)` | The name search (`OQ-1`) becomes slow; the patient table is small now |
 | `diagnosis (diagnosis_code)`, `medication (drug_id)` | Cross-patient queries exist |
 | `lab_result (lab_test_id, collected_at)` | Cross-patient analytics exist |
 | Indexes on `admitted_at` | Hospital-wide admission queries exist |
@@ -880,24 +906,28 @@ All people and events are invented. Identifiers are illustrative; times are UTC;
 
 ## 7. MCP Tool Catalogue
 
-**Status:** all five tools are Proposed and none is implemented. The only existing tool is `check_health` (`OQ-46`), which returns no patient data. The services behind the five exist (milestone 5): `PatientSummaryService`, `AdmissionService`, `DiagnosisService`, `LabResultService` and `MedicationOrderService`.
+**Status:** **Approved** with the milestone 8 plan and implemented on 2026-12-01 (section 12.7). The tools are the five below, `search_patients`, `list_lab_tests` and `check_health` (`OQ-46`). Every list tool except `search_patients` and `list_lab_tests` also takes an optional `limit` (1 to 100, default 20, `OQ-22`). Medication, diagnosis and lab responses, and the summary, carry notices stating their caveats.
 
-> **Gap to resolve first (`OQ-1`):** every tool needs a `patientId`, but no tool finds one. A user who knows only a name or MRN cannot start. A narrowly limited `search_patients` tool is recommended.
+| Additional tool | Arguments | Returns |
+|---|---|---|
+| `search_patients` (`OQ-1`, `OQ-47`) | `mrn`, or `familyName` with `dateOfBirth`; exact matches, family name ignoring case | At most 10 patients the caller may read: identifier, MRN, name, birth date, sex at birth; flagged if truncated |
+| `list_lab_tests` (`OQ-48`) | None | The test catalog (LOINC code and name), at most 100; no patient data |
 
-### 7.1 Rules for all tools (Proposed)
+### 7.1 Rules for all tools (**Approved**, rate limiting deferred)
 
 - Read-only. No general "run SQL" tool.
 - Authorize the caller for the patient before reading clinical data.
 - Bound every list with a maximum size, and say when results are truncated.
 - Return codes with descriptions, values with units, status and clinical timestamps with time zone.
 - Distinguish "no records" from an error. For "does not exist" and "not allowed", return the same message.
-- Rate limit calls and sanitize output. The MCP specification requires servers to validate inputs, control access, rate limit and sanitize outputs.
+- Rate limit calls and sanitize output. The MCP specification requires servers to validate inputs, control access, rate limit and sanitize outputs. **Known gap:** there is no rate limiting until milestone 10 (`OQ-50`), acceptable only while the server is local and the data synthetic.
+- Encounter `reason` is cut at 500 characters in the tool layer, and the response says so (`OQ-49`).
 
 `patientId` is the internal numeric identifier (**Approved**, `OQ-13`).
 
 ### 7.2 `get_patient_summary(patientId)`
 
-| Aspect | Proposal |
+| Aspect | Design |
 |---|---|
 | Purpose | A quick, consolidated picture of one patient |
 | Inputs | `patientId` (required) |
@@ -909,7 +939,7 @@ All people and events are invented. Identifiers are illustrative; times are UTC;
 
 ### 7.3 `get_admission_history(patientId, dateRange)`
 
-| Aspect | Proposal |
+| Aspect | Design |
 |---|---|
 | Purpose | List a patient's inpatient stays |
 | Inputs | `patientId` (required); `dateRange` as optional `fromDate` and `toDate` (`OQ-16`) |
@@ -917,11 +947,11 @@ All people and events are invented. Identifiers are illustrative; times are UTC;
 | Service | Admission service |
 | Entities | `patient`, `encounter`, `admission` |
 | Validation and authorization | Valid ISO dates, `fromDate <= toDate`; patient access check |
-| Semantics | Include stays that **overlap** the range, including ongoing ones; dates are interpreted in UTC unless decided otherwise |
+| Semantics | Include stays that **overlap** the range, including ongoing ones; whole UTC days |
 
 ### 7.4 `get_diagnosis_history(patientId)`
 
-| Aspect | Proposal |
+| Aspect | Design |
 |---|---|
 | Purpose | Show conditions recorded over time |
 | Inputs | `patientId` (required) |
@@ -933,17 +963,17 @@ All people and events are invented. Identifiers are illustrative; times are UTC;
 
 ### 7.5 `get_lab_results(patientId, testType)`
 
-| Aspect | Proposal |
+| Aspect | Design |
 |---|---|
 | Purpose | Show results, optionally for one test, to support trends |
-| Inputs | `patientId` (required); `testType` optional, proposed as a LOINC code (`OQ-17`) |
+| Inputs | `patientId` (required); `testType` optional, a LOINC code (`OQ-17`) |
 | Output | Results newest first by collection time: test, status, value, unit, reference range, flag, collected and resulted times |
 | Service | Lab result service |
 | Entities | `patient`, `encounter`, `lab_result`, `lab_test` |
 | Validation and authorization | LOINC format; an unknown code is reported distinctly from "no results"; patient access check; result limit |
 | Caution | Label pending and cancelled results clearly; an empty flag is not "normal" |
 
-Conceptual output:
+Conceptual output (the response records in `mcp.response` define the exact shape):
 
 ```json
 {
@@ -975,7 +1005,7 @@ Conceptual output:
 
 ### 7.6 `get_medication_history(patientId)`
 
-| Aspect | Proposal |
+| Aspect | Design |
 |---|---|
 | Purpose | Show medication **orders** over time |
 | Inputs | `patientId` (required) |
@@ -1188,7 +1218,7 @@ Split out a separate service only for a concrete reason, such as independent sca
 
 ## 12. Open Questions and Pending Decisions
 
-Sections 12.1 to 12.6 record approved decisions. Items in section 12.7 are **Pending**, and a recommendation there is not an approval.
+Sections 12.1 to 12.7 record approved decisions. No decision is pending.
 
 ### 12.1 Approved schema decisions (2026-11-30)
 
@@ -1276,17 +1306,31 @@ Approved with the milestone 5 plan:
 
 With `OQ-10`, the server offers revision `2026-07-28` only.
 
-### 12.7 Needed before tools and security (milestones 8 to 10)
+### 12.7 Approved tool decisions (milestone 8, 2026-12-01)
 
-| ID | Question | Why it matters | Alternatives | Recommendation |
+| ID | Question | Approved decision | Alternatives not chosen | Revisit if |
 |---|---|---|---|---|
-| OQ-1 | How does a user find a `patientId`? (deferred to milestone 8) | Tools are unusable without it | Search tool; user supplies ID; lookup by MRN only | Limited search by MRN, or family name plus birth date |
+| OQ-1 | How does a user find a `patientId`? | `search_patients`: exact MRN, or family name and birth date | The user supplies the ID; MRN only | Users cannot find patients |
+| OQ-47 | Search result limit | 10, flagged if truncated | 20 | Real matches exceed 10 |
+| OQ-48 | Which lab tests are listed? | The whole catalog, at most 100 | Only tests a patient has | The catalog outgrows the limit |
+| OQ-49 | Long free text | Encounter `reason` cut at 500 characters in the MCP layer, and flagged | Cut in the service | Another client needs the same limit |
+| OQ-50 | Rate limiting | Deferred to milestone 10 | A process-wide limit now | The server is exposed to others |
+| OQ-51 | Slow database | 5-second query timeout | No limit | Valid queries take longer |
+| OQ-52 | New `mcp` sub-packages | `response`, `input`, `error` | Everything in `tool` | |
+| OQ-53 | Whole numbers too large for their argument | Accepted and recorded: no data or SQL is exposed | `BigInteger` arguments; wrapping the tool specifications | The server is exposed to untrusted callers |
+
+Approved with the milestone 8 plan:
+
+- Tools return their own response records, which define the output schemas.
+- One error boundary: expected failures keep their message; anything else becomes a generic message with a reference, logged without exception messages.
+- Tools are annotated read-only and declare output schemas.
+- Medication, diagnosis and lab responses carry a `notice` stating their caveat.
 
 ---
 
 ## 13. Implementation Roadmap
 
-**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 7 are accepted (sections 2.4 to 2.8). Milestone 8 onward has not started.
+**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 7 are accepted (sections 2.4 to 2.8). Milestone 8 is implemented and awaits review (section 2.9).
 
 > **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
 
@@ -1304,7 +1348,7 @@ With `OQ-10`, the server offers revision `2026-07-28` only.
 | 10 | **Security and authorization:** controlled access | Authentication, patient-level policy, audit log, safe errors | OAuth concepts, Spring Security, threat modelling | Authorization matrix passes; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 
-**Next step:** plan milestone 8 (initial tools). Implementation waits for your approval.
+**Next step:** review milestone 8, then plan milestone 9 (connect Claude Code).
 
 ---
 

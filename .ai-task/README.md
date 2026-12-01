@@ -4,7 +4,7 @@ Handoff notes so a new AI session can continue this project.
 
 ## Start a new session with this prompt
 
-> Read `.ai-task/README.md`, `.ai-task/progress.md` and `.ai-task/next-plan.md`, then plan milestone 8 and wait for my approval.
+> Read `.ai-task/README.md`, `.ai-task/progress.md` and `.ai-task/next-plan.md`, then plan milestone 9 and wait for my approval.
 
 ## Read in this order
 
@@ -12,7 +12,7 @@ Handoff notes so a new AI session can continue this project.
 |---|---|
 | `README.md` | How to work on this project (this file) |
 | `progress.md` | What is done, current state, decisions and findings |
-| `next-plan.md` | Summary of the next milestone (not yet approved) |
+| `next-plan.md` | The next work and its approval status |
 | `../PROPOSED_ARCHITECTURE.md` | **Source of truth** for design and approval status |
 | `../PROJECT_STRUCTURE.md` | Purpose of each package and file; update it when files change |
 | `../.ai-prompts/project_defination.txt` | The original Step 2 prompt |

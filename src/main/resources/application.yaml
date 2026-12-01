@@ -12,6 +12,10 @@ spring:
     hikari:
       # Milliseconds. Reports an unavailable database quickly (default 30 seconds).
       connection-timeout: 5000
+  jdbc:
+    template:
+      # A database that accepts connections but does not answer must not hold a caller.
+      query-timeout: 5s
   flyway:
     enabled: false
   ai:

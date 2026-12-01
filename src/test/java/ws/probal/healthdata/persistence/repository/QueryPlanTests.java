@@ -87,6 +87,8 @@ class QueryPlanTests extends DatabaseTest {
 
         return Stream.of(
                 query("patient", JdbcPatientRepository.FIND_BY_ID, patient),
+                query("patient by MRN", JdbcPatientRepository.FIND_BY_MRN,
+                        Map.of("mrn", "SYN-001000")),
                 query("encounters", JdbcEncounterRepository.FIND_BY_PATIENT, page),
                 query("ongoing admission", JdbcAdmissionRepository.FIND_ONGOING, patient),
                 query("admissions", JdbcAdmissionRepository.historySql(DateRange.unbounded()),

@@ -25,6 +25,13 @@ class JdbcLabResultRepository implements LabResultRepository {
              WHERE loinc_code = :loincCode
             """;
 
+    static final String FIND_TESTS = """
+            SELECT loinc_code, test_name
+              FROM lab_test
+             ORDER BY test_name, loinc_code
+             LIMIT :rowLimit
+            """;
+
     private static final String SELECT = """
             SELECT r.encounter_id, t.loinc_code, t.test_name, r.status, r.value_numeric,
                    r.value_text, r.result_unit, r.reference_low, r.reference_high,
@@ -55,6 +62,14 @@ class JdbcLabResultRepository implements LabResultRepository {
                 .param("loincCode", loincCode)
                 .query((row, number) -> test(row))
                 .optional();
+    }
+
+    @Override
+    public Bounded<LabTest> findTests(ResultLimit limit) {
+        return Bounded.of(jdbcClient.sql(FIND_TESTS)
+                .param("rowLimit", limit.value() + 1)
+                .query((row, number) -> test(row))
+                .list(), limit);
     }
 
     @Override

@@ -3,6 +3,7 @@ package ws.probal.healthdata.mcp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.sql.SQLException;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterAll;
@@ -51,16 +52,43 @@ class McpProtocolTests extends DatabaseTest {
     }
 
     @Test
-    void onlyTheHealthToolIsOfferedAndItIsReadOnly() {
-        assertThat(client.listTools().list().tools()).singleElement().satisfies(tool -> {
-            assertThat(tool.name()).isEqualTo("check_health");
-            assertThat(tool.description()).contains("no patient data");
+    void everyOfferedToolIsReadOnly() {
+        var tools = client.listTools().list().tools();
+
+        assertThat(tools).extracting(McpSchema.Tool::name)
+                .containsExactlyInAnyOrder("check_health", "search_patients", "list_lab_tests",
+                        "get_patient_summary", "get_admission_history", "get_diagnosis_history",
+                        "get_lab_results", "get_medication_history");
+        assertThat(tools).allSatisfy(tool -> {
             assertThat(tool.annotations().readOnlyHint()).isTrue();
             assertThat(tool.annotations().destructiveHint()).isFalse();
             assertThat(tool.annotations().idempotentHint()).isTrue();
             assertThat(tool.annotations().openWorldHint()).isFalse();
-            assertThat(tool.outputSchema().toString()).contains("status", "database");
+            assertThat(tool.outputSchema()).isNotEmpty();
         });
+    }
+
+    /** The server validates the response against the output schema before sending it. */
+    @Test
+    void labResultsWithEmptyValuesMatchTheirSchema() throws SQLException {
+        loadExamples(loader);
+
+        McpSchema.CallToolResult result = client.tool("get_lab_results")
+                .arguments(Map.of("patientId", 2)).call();
+
+        assertThat(result.isError()).as(result.content().toString()).isNotEqualTo(Boolean.TRUE);
+        assertThat(result.structuredContent().toString())
+                .contains("PENDING", "2823-3")
+                .doesNotContain("null");
+    }
+
+    @Test
+    void anUnknownPatientIsAToolError() {
+        McpSchema.CallToolResult result = client.tool("get_lab_results")
+                .arguments(Map.of("patientId", 999_999)).call();
+
+        assertThat(result.isError()).isTrue();
+        assertThat(result.content().toString()).contains("Patient not found or not accessible");
     }
 
     @Test
