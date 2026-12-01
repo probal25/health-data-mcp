@@ -151,17 +151,17 @@
         <li><span class="table-name"><code>access_audit</code></span> one entry for each access decision</li>
     </ul>
 
-    <h2>7. Over HTTP with sign-in <span class="badge next">In review</span></h2>
+    <h2>7. Over HTTP with sign-in</h2>
     <p>The <code>http</code> profile, on your own machine. STDIO in section 1 is unchanged.</p>
     <div class="flow">
         <div class="node"><b>Claude Code</b><small>Public client, no secret</small></div>
         <div class="arrow both">browser sign-in with PKCE, returns a token for 1 hour</div>
-        <div class="node next"><b>auth-server, <code>localhost:9000</code></b><small>Separate application with three demonstration users</small></div>
+        <div class="node"><b>auth-server, <code>localhost:9000</code></b><small>Separate application with three demonstration users</small></div>
         <div class="arrow both">then Claude Code calls the server: Streamable HTTP with the token</div>
         <div class="group">
             <p class="title">Health Data MCP Server, <code>localhost:8090/mcp</code></p>
             <div class="flow">
-                <div class="node next"><b>mcp.http</b><small>Checks the token (keys fetched from auth-server), refuses browser origins, limits tool calls</small></div>
+                <div class="node"><b>mcp.http</b><small>Checks the token (keys fetched from auth-server), refuses browser origins, limits tool calls</small></div>
                 <div class="arrow both">identified caller</div>
                 <div class="node"><b>mcp tools and application services</b><small>The same as over STDIO</small></div>
                 <div class="arrow both">may this caller read this patient?</div>

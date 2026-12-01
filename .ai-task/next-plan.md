@@ -1,19 +1,20 @@
-# Next Plan: Review Milestone 10B
+# Next Plan: Milestone 11, Testing and Documentation
 
-## Now
+**Status: not planned or approved.** Show a plan and wait for approval before changing project files.
 
-| Step | State |
+Roadmap (architecture section 13): gap-filling tests, failure tests, setup and architecture documents. Done when the agreed tests pass and a fresh setup works from the documents alone.
+
+## Candidates
+
+| Candidate | Why |
 |---|---|
-| Build and tests | Done: 604 tests and 12 sign-in server tests (architecture section 2.13) |
-| Claude Code over HTTP with a scripted sign-in | Done: assigned patients only |
-| Sign-in in a real browser (`README.md`, "MCP over HTTP with sign-in") | **For the owner** |
-| Owner review and acceptance | Waiting; commit only when asked |
+| Sign-in in a real browser | No result was recorded before 10B was accepted (`README.md`, "MCP over HTTP with sign-in") |
+| Token expiry and rate limit behaviour in Claude Code | Not tried |
+| A limit on wrong passwords | The sign-in server has none |
+| Windows | Not tried since milestone 5 |
+| A fresh setup from the documents | Roadmap "done when" |
 
-## Then
-
-Plan milestone 11 (testing and documentation). Candidates: token expiry and rate limit behaviour in Claude Code, a limit on wrong passwords, Windows, a fresh setup from the documents.
-
-## Still open from earlier milestones
+## Still open
 
 | Item | Note |
 |---|---|

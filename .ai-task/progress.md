@@ -16,8 +16,8 @@ Last updated: 2026-12-01
 | 8. Initial tools | Reviewed and accepted by the owner on 2026-12-01 |
 | 9. Connect Claude Code | Reviewed and accepted by the owner on 2026-12-01 |
 | 10A. Access rules and audit | Reviewed and accepted by the owner on 2026-12-01 |
-| 10B. HTTP, sign-in, rate limiting | Built on 2026-12-01; **awaiting review** |
-| 11 | Not started |
+| 10B. HTTP, sign-in, rate limiting | Reviewed and accepted by the owner on 2026-12-01 |
+| 11. Testing and documentation | **Next**: not planned or approved |
 
 ## History
 
@@ -57,12 +57,13 @@ Last updated: 2026-12-01
 34. Owner accepted milestone 10A and asked for it to be committed.
 35. Owner approved the 10B suggestions (OQ-69 to 72) and asked for the trial. It passed; the throwaway apps stayed outside the project.
 36. Owner asked to build 10B, agreeing that the rate limit counts tool calls only (OQ-73) and that demonstration passwords are added to `.env`.
-37. Built 10B and checked it with Claude Code. Not committed.
+37. Built 10B and checked it with Claude Code.
+38. Owner accepted milestone 10B and asked for it to be committed.
 
 ## Repository state
 
 - Branch `develop`, with remote `origin`.
-- Milestones 3 to 8 are pushed. Milestone 9, the visual tracker and milestone 10A are committed but **not pushed**, so the remote still tracks `.env`.
+- Milestones 3 to 8 are pushed. Milestone 9, the visual tracker and milestones 10A and 10B are committed but **not pushed**, so the remote still tracks `.env`.
 - `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
 - `.env` was committed in `a0a29b8` and pushed. It is now untracked with new passwords; the old ones remain in history. Pulling the untracking commit deletes `.env` on other machines, and they need a new volume if their passwords change.
 - The current machine is macOS with SDKMAN (`sdk env`). Its database holds the `small` dataset.

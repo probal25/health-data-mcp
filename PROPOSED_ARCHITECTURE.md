@@ -4,7 +4,7 @@
 |---|---|
 | **Document status** | Schema design, project setup, migration, retrieval and synthetic data decisions approved on 2026-11-30; other areas awaiting review |
 | **Date** | 2026-12-01 |
-| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented and accepted on 2026-12-01. Milestone 10B (sign-in over HTTP) implemented on 2026-12-01, awaiting review. |
+| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented and accepted on 2026-12-01. Milestone 10B (sign-in over HTTP) implemented and accepted on 2026-12-01. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -327,7 +327,7 @@ Limitations and deviations:
 - No refresh token: the user signs in again each hour. Tokens cannot be revoked; after a sign-in server restart an old token works until the MCP server fetches the new keys.
 - The sign-in server has no limit on failed password attempts.
 - The rate limit is in memory, for one server (`OQ-71`). `check_health` and `list_lab_tests` count towards it.
-- Not tried: a real browser sign-in, an expired token in Claude Code, how Claude Code reacts to the rate limit, and Windows.
+- Not tried before acceptance (no browser result was recorded): a real browser sign-in, an expired token in Claude Code, how Claude Code reacts to the rate limit, and Windows.
 
 ---
 
@@ -1468,7 +1468,7 @@ Approved with the milestone 8 plan:
 
 ## 13. Implementation Roadmap
 
-**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 9 and 10A are accepted (sections 2.4 to 2.11). 10B is built and awaits review (section 2.13); 11 has not started.
+**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 9, 10A and 10B are accepted (sections 2.4 to 2.13). 11 has not started.
 
 > **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
 
@@ -1487,7 +1487,7 @@ Approved with the milestone 8 plan:
 | 10B | **Sign-in over HTTP:** known callers | Streamable HTTP, Spring Authorization Server, rate limiting | OAuth concepts, Spring Security, threat modelling | Matrix passes over HTTP; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 
-**Next step:** review milestone 10B, including a sign-in in a browser.
+**Next step:** plan milestone 11. Implementation waits for your approval.
 
 ---
 
