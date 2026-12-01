@@ -217,6 +217,7 @@ Its tests run with `./mvnw -f auth-server/pom.xml verify`:
 | `.env.example` | Template for local passwords; the `.env` copy is ignored by Git |
 | `mcp/claude-code.json` | Starts the packaged server from Claude Code |
 | `mcp/claude-code-http.json` | Connects Claude Code to the HTTP server; no secret |
+| `.human-step/steps-to-run.html` | Terminal steps to run and test everything on your own machine |
 | `EXAMPLE_QUESTIONS.md` | Questions with expected tool calls and answers, and the results of checking them |
 | `docs/progress/index.html` | Visual tracker: status, current work and finished product |
 | `docs/progress/architecture.html` | Diagrams of how the parts communicate |

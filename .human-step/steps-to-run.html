@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steps to run · Health Data MCP</title>
+<style>
+:root { color-scheme: light dark; --bg:#f6f7f9; --panel:#fff; --text:#1d2430; --muted:#566072; --line:#cfd5df; --ok:#1d7a46; --warn:#a32020; }
+@media (prefers-color-scheme: dark) { :root { --bg:#12151b; --panel:#1b2029; --text:#e6e9ef; --muted:#a3adbd; --line:#38414f; --ok:#6fd69b; --warn:#ff9a9a; } }
+* { box-sizing: border-box; }
+body { margin:0 auto; max-width:60rem; padding:1.5rem 1.25rem 3rem; background:var(--bg); color:var(--text); font:16px/1.55 system-ui,-apple-system,sans-serif; }
+h1 { margin:0 0 .25rem; } h2 { margin:2.5rem 0 .5rem; border-top:1px solid var(--line); padding-top:1.25rem; font-size:1.3rem; } h3 { margin:1.5rem 0 .4rem; font-size:1.05rem; }
+pre { background:var(--panel); border:1px solid var(--line); border-radius:.5rem; padding:.75rem .9rem; white-space:pre-wrap; overflow-wrap:anywhere; }
+code { font:.875em ui-monospace,Menlo,Consolas,monospace; }
+.expect { border-left:4px solid var(--ok); padding-left:.75rem; color:var(--muted); }
+.warn { color:var(--warn); }
+table { width:100%; border-collapse:collapse; background:var(--panel); } th,td { border:1px solid var(--line); padding:.45rem .6rem; text-align:left; vertical-align:top; }
+</style>
+</head>
+<body>
+<h1>Run and test from your own computer</h1>
+<p>Health Data MCP Server, terminal only. All patients are invented.</p>
+<ol start="0">
+<li><a href="#before">Before you start</a></li><li><a href="#setup">Set up once</a></li><li><a href="#tests">Automated tests</a></li>
+<li><a href="#stdio">Claude Code, local process</a></li><li><a href="#http">Sign-in and access rules</a></li><li><a href="#audit">Audit log</a></li>
+<li><a href="#stop">Stop</a></li><li><a href="#problems">Problems</a></li>
+</ol>
+<h2 id="before">0. Before you start</h2>
+<p>You need <strong>JDK 21</strong> (SDKMAN), <strong>Docker Desktop</strong> (running), <strong>Claude Code</strong> (for the question tests), and <code>curl</code>, <code>openssl</code> and <code>python3</code>.</p>
+<p>Every block is pasted into a terminal. <strong>Each new terminal</strong> starts with this block, from the project folder:</p>
+<pre data-step="new-terminal"><code>cd &quot;$HOME/Documents/warzone/personal project/ai-learning/health--data-mcp&quot;
+sdk env</code></pre>
+<pre data-step="check-tools"><code>java -version
+docker info --format &#x27;Docker {{.ServerVersion}}&#x27;
+claude --version</code></pre>
+<p class="expect">Expected: Java 21, a Docker version and a Claude Code version. If Java shows 1.8, run <code>sdk env</code> again.</p>
+<h2 id="setup">1. Set up once</h2><h3>1.1 Passwords</h3><p>This keeps an existing <code>.env</code> file.</p>
+<pre data-step="env-copy"><code>cp -n .env.example .env</code></pre>
+<p>Open <code>.env</code> and give every password a value, including the three <code>AUTH_</code> lines. Skip this if they are already filled. In <code>nano</code>, save with Ctrl+O and Enter, leave with Ctrl+X.</p>
+<pre data-step="env-edit"><code>nano .env</code></pre>
+<p>Check without showing any value:</p>
+<pre data-step="env-check"><code>awk -F= &#x27;/PASSWORD=/ { print $1, (length($2) ? &quot;set&quot; : &quot;EMPTY&quot;) }&#x27; .env</code></pre>
+<h3>1.2 Database</h3>
+<pre data-step="db-up"><code>docker compose up -d --wait
+docker compose ps</code></pre>
+<p class="expect">Expected: one service, healthy, on <code>127.0.0.1:5434</code>.</p>
+<h3>1.3 Tables and synthetic data</h3><p>Check whether data is already there:</p>
+<pre data-step="db-count"><code>docker compose exec postgres sh -c &#x27;psql -U &quot;$POSTGRES_USER&quot; -d &quot;$POSTGRES_DB&quot; -tAc &quot;SELECT count(*) FROM patient&quot;&#x27;</code></pre>
+<p><strong>If it prints 50, skip to step 1.4.</strong> If it reports that the table does not exist, run both commands. The load works only on an empty database.</p>
+<pre data-step="db-migrate"><code>./mvnw spring-boot:run -Dspring-boot.run.profiles=migrate</code></pre>
+<pre data-step="db-load"><code>./mvnw spring-boot:run -Dspring-boot.run.profiles=load</code></pre>
+<h3>1.4 Build</h3>
+<pre data-step="build"><code>./mvnw package</code></pre>
+<p class="expect">Expected: <code>BUILD SUCCESS</code> after a few minutes. This also runs the main tests.</p>
+<h2 id="tests">2. Run the automated tests</h2><p><code>./mvnw package</code> above ran the main tests (627). The sign-in server has its own (24):</p>
+<pre data-step="auth-tests"><code>./mvnw -f auth-server/pom.xml verify</code></pre>
+<h2 id="stdio">3. Test with Claude Code (local process, no sign-in)</h2><p>Claude Code starts the server itself. <code>--tools ""</code> removes the built-in tools, so answers can only come from this server.</p>
+<pre data-step="stdio-one"><code>claude -p &quot;Summarise the patient with MRN SYN-000001.&quot; --strict-mcp-config --mcp-config mcp/claude-code.json --tools &quot;&quot; --allowedTools &quot;mcp__health-data&quot;</code></pre>
+<pre data-step="stdio-two"><code>claude -p &quot;What is the latest potassium result for patient SYN-000002?&quot; --strict-mcp-config --mcp-config mcp/claude-code.json --tools &quot;&quot; --allowedTools &quot;mcp__health-data&quot;</code></pre>
+<p class="expect">Expected: an answer about the invented patient. For the second, one potassium result is still pending, and the last one with a value is 3.1 mmol/L, low.</p><p>For a conversation instead of single questions (leave with <code>/exit</code>):</p>
+<pre data-step="stdio-chat"><code>claude --strict-mcp-config --mcp-config mcp/claude-code.json --tools &quot;&quot; --allowedTools &quot;mcp__health-data&quot;</code></pre>
+<p>More questions with expected answers are in <code>EXAMPLE_QUESTIONS.md</code>.</p>
+<h2 id="http">4. Test sign-in and access rules (HTTP, terminal only)</h2>
+<p>You need three terminals. Run the <strong>new terminal</strong> block from step 0 in each.</p>
+<h3>Terminal A: sign-in server (leave running)</h3>
+<pre data-step="auth-run"><code>./mvnw -f auth-server/pom.xml spring-boot:run</code></pre>
+<h3>Terminal B: MCP server (leave running)</h3>
+<pre data-step="mcp-run"><code>&quot;$JAVA_HOME/bin/java&quot; -jar target/health-data-mcp-0.1.0-SNAPSHOT.jar --spring.profiles.active=http</code></pre>
+<p class="expect">Wait until both say <code>Started ...</code>.</p><h3>Terminal C: you, as the client</h3><p>Paste once. It defines <code>sign_in</code>, which signs in with <code>curl</code> the way a browser would, and <code>mcp_call</code>, which calls one tool. Passwords are read from <code>.env</code> and not shown.</p>
+<pre data-step="functions"><code>sign_in() {
+  local user=&quot;$1&quot; jar verifier challenge key page csrf next code query
+  jar=$(mktemp)
+  verifier=$(openssl rand -hex 32)
+  challenge=$(printf %s &quot;$verifier&quot; | openssl dgst -sha256 -binary | openssl base64 | tr &#x27;+/&#x27; &#x27;-_&#x27; | tr -d &#x27;=\n&#x27;)
+  key=&quot;AUTH_$(printf %s &quot;$user&quot; | tr &#x27;a-z-&#x27; &#x27;A-Z_&#x27;)_PASSWORD&quot;
+  query=&quot;response_type=code&amp;client_id=claude-code&amp;redirect_uri=http://localhost:8765/callback&amp;scope=health.read&amp;state=manual&amp;resource=http://localhost:8090/mcp&amp;code_challenge=$challenge&amp;code_challenge_method=S256&quot;
+  curl -s -o /dev/null -c &quot;$jar&quot; -b &quot;$jar&quot; -H &#x27;Accept: text/html&#x27; &quot;http://localhost:9000/oauth2/authorize?$query&quot;
+  page=$(curl -s -c &quot;$jar&quot; -b &quot;$jar&quot; http://localhost:9000/login)
+  csrf=$(printf %s &quot;$page&quot; | sed -n &#x27;s/.*name=&quot;_csrf&quot;[^&gt;]*value=&quot;\([^&quot;]*\)&quot;.*/\1/p&#x27;)
+  next=$(grep &quot;^$key=&quot; .env | cut -d= -f2- | tr -d &#x27;\r\n&#x27; | curl -s -o /dev/null -w &#x27;%{redirect_url}&#x27; -c &quot;$jar&quot; -b &quot;$jar&quot; -H &#x27;Accept: text/html&#x27; --data-urlencode &quot;username=$user&quot; --data-urlencode &quot;password@-&quot; --data-urlencode &quot;_csrf=$csrf&quot; http://localhost:9000/login)
+  next=$(curl -s -o /dev/null -w &#x27;%{redirect_url}&#x27; -c &quot;$jar&quot; -b &quot;$jar&quot; -H &#x27;Accept: text/html&#x27; &quot;$next&quot;)
+  code=$(printf %s &quot;$next&quot; | sed -n &#x27;s/.*[?&amp;]code=\([^&amp;]*\).*/\1/p&#x27;)
+  rm -f &quot;$jar&quot;
+  if [ -z &quot;$code&quot; ]; then TOKEN=&quot;&quot;; echo &quot;Sign-in refused for $user&quot;; return 1; fi
+  TOKEN=$(curl -s http://localhost:9000/oauth2/token -d grant_type=authorization_code -d client_id=claude-code --data-urlencode &quot;code=$code&quot; -d redirect_uri=http://localhost:8765/callback -d &quot;code_verifier=$verifier&quot; -d resource=http://localhost:8090/mcp | python3 -c &#x27;import sys, json; print(json.load(sys.stdin)[&quot;access_token&quot;])&#x27;)
+  echo &quot;Signed in as $user (valid for 1 hour)&quot;
+}
+
+mcp_call() {
+  local tool=&quot;$1&quot; arguments=&quot;$2&quot;
+  curl -s -w &#x27;\nHTTP %{http_code}\n&#x27; http://localhost:8090/mcp \
+    -H &quot;Authorization: Bearer $TOKEN&quot; \
+    -H &#x27;Content-Type: application/json&#x27; \
+    -H &#x27;Accept: application/json, text/event-stream&#x27; \
+    -H &#x27;MCP-Protocol-Version: 2026-07-28&#x27; \
+    -H &#x27;Mcp-Method: tools/call&#x27; \
+    -H &quot;Mcp-Name: $tool&quot; \
+    -d &quot;{\&quot;jsonrpc\&quot;:\&quot;2.0\&quot;,\&quot;id\&quot;:1,\&quot;method\&quot;:\&quot;tools/call\&quot;,\&quot;params\&quot;:{\&quot;name\&quot;:\&quot;$tool\&quot;,\&quot;arguments\&quot;:$arguments,\&quot;_meta\&quot;:{\&quot;io.modelcontextprotocol/protocolVersion\&quot;:\&quot;2026-07-28\&quot;,\&quot;io.modelcontextprotocol/clientInfo\&quot;:{\&quot;name\&quot;:\&quot;terminal\&quot;,\&quot;version\&quot;:\&quot;1\&quot;},\&quot;io.modelcontextprotocol/clientCapabilities\&quot;:{}}}}&quot;
+}</code></pre>
+<h3>4.1 Without a token</h3>
+<pre data-step="no-token"><code>TOKEN=&quot;&quot;
+mcp_call check_health &#x27;{}&#x27;</code></pre>
+<p class="expect">Expected: <code>HTTP 401</code>.</p><h3>4.2 As clinician-a</h3><p>This user may read <code>SYN-000001</code> to <code>SYN-000008</code>.</p>
+<pre data-step="a-signin"><code>sign_in clinician-a</code></pre>
+<pre data-step="a-health"><code>mcp_call check_health &#x27;{}&#x27;</code></pre>
+<pre data-step="a-own"><code>mcp_call search_patients &#x27;{&quot;mrn&quot;:&quot;SYN-000002&quot;}&#x27;</code></pre>
+<pre data-step="a-summary"><code>mcp_call get_patient_summary &#x27;{&quot;patientId&quot;:2}&#x27;</code></pre>
+<p class="expect">Expected: <code>HTTP 200</code> and data about the patient.</p>
+<pre data-step="a-other"><code>mcp_call search_patients &#x27;{&quot;mrn&quot;:&quot;SYN-000009&quot;}&#x27;
+mcp_call get_lab_results &#x27;{&quot;patientId&quot;:9}&#x27;</code></pre>
+<p class="expect">Expected: an empty patient list, then <code>Patient not found or not accessible</code>. Both are <code>HTTP 200</code>: the refusal is a tool result. Its message appears twice, a known limitation.</p><h3>4.3 As the other users</h3>
+<pre data-step="b"><code>sign_in clinician-b
+mcp_call get_lab_results &#x27;{&quot;patientId&quot;:9}&#x27;
+sign_in clinician-none
+mcp_call get_patient_summary &#x27;{&quot;patientId&quot;:2}&#x27;</code></pre>
+<p class="expect">Expected: <code>clinician-b</code> sees patient 9; <code>clinician-none</code> is refused.</p>
+<h3>4.4 Rate limit (60 tool calls a minute for each user)</h3>
+<pre data-step="limit"><code>sign_in clinician-a
+for i in $(seq 1 62); do mcp_call check_health &#x27;{}&#x27; | tail -1; done | sort | uniq -c
+mcp_call check_health &#x27;{}&#x27;</code></pre>
+<p class="expect">Expected: most calls <code>HTTP 200</code>, the rest <code>HTTP 429</code> with <code>Too many tool calls. Try again in ... seconds.</code></p>
+<h3>4.5 Lockout (optional)</h3><p>Five wrong passwords lock <code>clinician-b</code> for 5 minutes. Restarting the sign-in server clears it.</p>
+<pre data-step="lockout"><code>for i in 1 2 3 4 5; do
+  jar=$(mktemp)
+  csrf=$(curl -s -c &quot;$jar&quot; -b &quot;$jar&quot; http://localhost:9000/login | sed -n &#x27;s/.*name=&quot;_csrf&quot;[^&gt;]*value=&quot;\([^&quot;]*\)&quot;.*/\1/p&#x27;)
+  curl -s -o /dev/null -c &quot;$jar&quot; -b &quot;$jar&quot; -d username=clinician-b -d password=wrong --data-urlencode &quot;_csrf=$csrf&quot; http://localhost:9000/login
+  rm -f &quot;$jar&quot;
+done
+sign_in clinician-b</code></pre>
+<p class="expect">Expected: <code>Sign-in refused for clinician-b</code>, and a line starting <code>Locked clinician-b</code> in terminal A.</p>
+<h2 id="audit">5. See who read what</h2>
+<pre data-step="audit"><code>docker compose exec postgres sh -c &#x27;psql -U &quot;$POSTGRES_USER&quot; -d &quot;$POSTGRES_DB&quot; -c &quot;SELECT occurred_at, caller_id, operation, patient_id, outcome FROM access_audit ORDER BY audit_id DESC LIMIT 20&quot;&#x27;</code></pre>
+<p class="expect">Expected: rows with <code>ALLOWED</code>, <code>DENIED</code> and <code>NO_MATCH</code>, each with the user. Questions from step 3 show as <code>local-developer</code>.</p>
+<h2 id="stop">6. Stop</h2><p>Press <strong>Ctrl+C</strong> in terminals A and B. Then:</p>
+<pre data-step="stop"><code>docker compose down</code></pre>
+<p>The data is kept. <strong class="warn">The next command deletes this project's database</strong>; run it only to start again from step 1.2.</p>
+<pre data-step="reset"><code>docker compose down -v</code></pre>
+<h2 id="problems">7. If something fails</h2>
+<table><thead><tr><th>You see</th><th>Do this</th></tr></thead><tbody>
+<tr><td><code>COMPILATION ERROR</code></td><td>The terminal uses an old Java. Run <code>sdk env</code>.</td></tr>
+<tr><td><code>required variable ... is missing a value</code></td><td>Fill that line in <code>.env</code>.</td></tr>
+<tr><td><code>No password for clinician-...</code></td><td>Fill the three <code>AUTH_</code> lines in <code>.env</code>.</td></tr>
+<tr><td>Database password refused after editing <code>.env</code></td><td>The database keeps the passwords it was created with. Restore them, or reset (step 6) and set up again.</td></tr>
+<tr><td>Load fails on a database with data</td><td>Skip the load, or reset first.</td></tr>
+<tr><td>Port 9000 or 8090 already in use</td><td>Stop the earlier server: <code>lsof -nP -iTCP:9000 -sTCP:LISTEN</code> shows it.</td></tr>
+<tr><td><code>command not found: sign_in</code></td><td>Paste the function block again in that terminal.</td></tr>
+<tr><td><code>Sign-in refused</code></td><td>Check terminal A is running and the password line is set. After five wrong tries, wait 5 minutes or restart terminal A.</td></tr>
+<tr><td><code>HTTP 401</code> after a while</td><td>The token lasts 1 hour, and a restart of the sign-in server changes its keys. Run <code>sign_in</code> again.</td></tr>
+</tbody></table>
+<h2>What this does not cover</h2>
+<p>Claude Code over HTTP signs in on a web page, so it needs a browser; see "MCP over HTTP with sign-in" in <code>README.md</code>. These steps are for macOS; Windows has not been tried. Everything is for one machine with invented data.</p>
+</body>
+</html>
