@@ -13,8 +13,9 @@ Last updated: 2026-12-01
 | 5. Repositories and services | Reviewed and accepted by the owner on 2026-11-30 |
 | 6. Synthetic data | Reviewed and accepted by the owner on 2026-11-30 |
 | 7. MCP server | Reviewed and accepted by the owner on 2026-12-01 |
-| 8. Initial tools | Built on 2026-12-01; **awaiting the owner's review** |
-| 9 to 11 | Not started |
+| 8. Initial tools | Reviewed and accepted by the owner on 2026-12-01 |
+| 9. Connect Claude Code | **Next**: not planned in detail or approved |
+| 10 and 11 | Not started |
 
 ## History
 
@@ -42,11 +43,13 @@ Last updated: 2026-12-01
 22. Owner approved the milestone 8 plan with all recommendations (OQ-1, 47 to 52).
 23. Built step 1 (`get_lab_results`). Stopped to report OQ-53.
 24. Owner approved option A for OQ-53. Built steps 2 to 4.
+25. Owner accepted milestone 8 and asked for it to be committed and pushed.
 
 ## Repository state
 
-- Branch `develop`, with remote `origin`; milestones 3 to 7 are committed and pushed. Milestone 8 work is not committed.
-- `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
+- Branch `develop`, with remote `origin`; milestones 3 to 8 are committed and pushed.
+- `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
+- **`.env` is tracked:** commit `a0a29b8` added it and removed it from `.gitignore`, and it was pushed. Raised with the owner on 2026-12-01; not yet changed.
 - On the machine used for milestone 5 there was no `.env` or project database volume. Follow "First run" in `README.md` to create them.
 - `JAVA_HOME` on that machine did not point to Java 21; `C:\Program Files\Java\jdk-21` was used.
 

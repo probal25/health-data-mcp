@@ -1,6 +1,6 @@
 # Next Plan: Milestone 9, Connect Claude Code
 
-**Status: draft summary. Not approved.** First get the owner's review of milestone 8. Then refine this, show it and wait for approval.
+**Status: draft summary. Not approved.** Refine it, show it to the owner and wait for approval.
 
 ## Objective
 
