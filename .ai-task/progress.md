@@ -62,11 +62,13 @@ Last updated: 2026-12-01
 39. Owner asked to plan milestone 11, chose a password lockout (against the recommendation), recording Windows as untested and a fresh setup in an isolated copy, and approved the plan with OQ-60 and OQ-77 to 80.
 40. Built milestone 11.
 41. Owner accepted milestone 11 and asked for it to be committed.
+42. Owner asked to push; `develop` was pushed up to the milestone 11 acceptance.
+43. Owner asked to correct the notes about pushing, commit and push.
 
 ## Repository state
 
 - Branch `develop`, with remote `origin`.
-- Milestones 3 to 8 are pushed. Milestone 9, the visual tracker and milestones 10A, 10B and 11 are committed but **not pushed**, so the remote still tracks `.env`.
+- Everything up to milestone 11, including the visual tracker, is pushed (2026-12-01). The remote no longer tracks `.env`.
 - `.env`, `.idea/`, `out/` and `.mcp.json` are ignored by Git. Never copy `.env` values into notes or commits.
 - `.env` was committed in `a0a29b8` and pushed. It is now untracked with new passwords; the old ones remain in history. Pulling the untracking commit deletes `.env` on other machines, and they need a new volume if their passwords change.
 - The current machine is macOS with SDKMAN (`sdk env`). Its database holds the `small` dataset.
