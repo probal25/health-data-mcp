@@ -948,7 +948,7 @@ All people and events are invented. Identifiers are illustrative; times are UTC;
 | Purpose | A quick, consolidated picture of one patient |
 | Inputs | `patientId` (required) |
 | Output | Demographics with calculated age; current admission if any; recent encounters, diagnoses, lab results and active medication orders, each with a fixed limit and a "more available" indicator |
-| Service | Patient summary service, which composes the other services |
+| Service | Patient summary service, which reads the repositories directly after one patient check, in one database snapshot |
 | Entities | All nine |
 | Validation and authorization | Positive identifier; one patient check covering every section; no free-form options |
 | Risk | The largest disclosure per call. Keep it small and do not add generated clinical interpretation |
@@ -1234,7 +1234,7 @@ Split out a separate service only for a concrete reason, such as independent sca
 
 ## 12. Open Questions and Pending Decisions
 
-Sections 12.1 to 12.7 record approved decisions. No decision is pending.
+Sections 12.1 to 12.8 record approved decisions. Section 12.9 lists the pending ones.
 
 ### 12.1 Approved schema decisions (2026-11-30)
 
