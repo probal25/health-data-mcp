@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -39,9 +40,13 @@ class ToolCallRateLimitFilter extends OncePerRequestFilter {
             if (wait.isPresent()) {
                 LOG.warn("Rate limit reached by {}", user.getName());
                 // Whole seconds, rounded up.
-                response.setHeader("Retry-After",
-                        String.valueOf(wait.get().plusMillis(999).toSeconds()));
+                long seconds = wait.get().plusMillis(999).toSeconds();
+                response.setHeader("Retry-After", String.valueOf(seconds));
                 response.setStatus(429);
+                // A client may show its model only this text, not the status or header.
+                response.setContentType(MediaType.TEXT_PLAIN_VALUE);
+                response.getWriter().write("Too many tool calls. Try again in " + seconds
+                        + " seconds.");
                 return;
             }
         }

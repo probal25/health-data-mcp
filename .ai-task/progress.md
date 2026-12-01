@@ -17,7 +17,7 @@ Last updated: 2026-12-01
 | 9. Connect Claude Code | Reviewed and accepted by the owner on 2026-12-01 |
 | 10A. Access rules and audit | Reviewed and accepted by the owner on 2026-12-01 |
 | 10B. HTTP, sign-in, rate limiting | Reviewed and accepted by the owner on 2026-12-01 |
-| 11. Testing and documentation | **Next**: not planned or approved |
+| 11. Testing and documentation | Built on 2026-12-01; **awaiting review** |
 
 ## History
 
@@ -59,6 +59,8 @@ Last updated: 2026-12-01
 36. Owner asked to build 10B, agreeing that the rate limit counts tool calls only (OQ-73) and that demonstration passwords are added to `.env`.
 37. Built 10B and checked it with Claude Code.
 38. Owner accepted milestone 10B and asked for it to be committed.
+39. Owner asked to plan milestone 11, chose a password lockout (against the recommendation), recording Windows as untested and a fresh setup in an isolated copy, and approved the plan with OQ-60 and OQ-77 to 80.
+40. Built milestone 11. Not committed.
 
 ## Repository state
 
@@ -68,6 +70,17 @@ Last updated: 2026-12-01
 - `.env` was committed in `a0a29b8` and pushed. It is now untracked with new passwords; the old ones remain in history. Pulling the untracking commit deletes `.env` on other machines, and they need a new volume if their passwords change.
 - The current machine is macOS with SDKMAN (`sdk env`). Its database holds the `small` dataset.
 - On the Windows machine used for milestone 5, `JAVA_HOME` did not point to Java 21; `C:\Program Files\Java\jdk-21` was used.
+
+## What milestone 11 added
+
+| Path | Purpose |
+|---|---|
+| `auth-server/.../LoginLockout` | Password lockout |
+| `mcp/{DatabaseRecoveryTests,http/HttpFailureTests,http/SignInServerOutageTests}`, `support/TestDatabaseFaults` | Failure tests |
+| `application.yaml`, `application-load.yaml` | Driver `socketTimeout` of 15 seconds; none for loading |
+| `mcp/http/ToolCallRateLimitFilter` | The refusal says how long to wait |
+
+Results, defects and findings in architecture section 2.14.
 
 ## What milestone 10B added
 
@@ -161,6 +174,8 @@ The sub-package layout is approved (architecture section 3.6).
 
 ## Last verification
 
+2026-12-01 (milestone 11): `./mvnw clean verify` passed 627 tests and `./mvnw -f auth-server/pom.xml clean verify` 24; Claude Code expiry and rate limit checks and an isolated fresh setup (architecture section 2.14).
+
 2026-12-01 (milestone 10B): `./mvnw clean verify` passed 604 tests and `./mvnw -f auth-server/pom.xml clean verify` 12; Claude Code over HTTP and STDIO behaved as expected.
 
 2026-12-01 (milestone 10A): `./mvnw clean verify` passed 543 tests. With the owner's approval the database volume was recreated, migrated and loaded; two Claude Code sessions left the expected audit entries.
@@ -198,7 +213,6 @@ Ports 5432 and 5433 belong to the owner's other containers. Do not touch them.
 
 - Remove `mcp.stdio` when a Spring AI release fixes spring-ai #7490; keep `StdioProcessTests`.
 - A new tool follows the existing pattern: response record (`@Nullable` plus `NON_NULL` for empty values), `ToolErrorBoundary`, `ToolCaller`, read-only annotations, entries in `McpProtocolTests`, `ToolCallTests` and `DatabaseOutageTests`.
-- Milestone 10B: make `ToolCaller` take the caller from the token in the `http` profile and never fall back to the local developer; add rate limiting (OQ-50); revisit OQ-53.
 
 ## MCP trial findings (milestone 3; applied at milestone 7)
 
@@ -216,6 +230,6 @@ A temporary Spring AI 2.1.0 STDIO server (in a session scratchpad, not in the pr
 
 ## Open decisions
 
-`OQ-60`: retrieval beyond the 100 newest records (recommendation: keep the limit).
+None pending. `OQ-60` was closed in milestone 11.
 
-Still Proposed: Spring Security, Claude Code as client, tool catalogue, remaining security and testing proposals, roadmap.
+Still marked Proposed in architecture section 2.1: Spring Security and Claude Code as client.

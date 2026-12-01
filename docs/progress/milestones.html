@@ -102,7 +102,7 @@
             <dt>Delivered</dt><dd><code>mcp/claude-code.json</code> and <code>EXAMPLE_QUESTIONS.md</code>. Local passwords changed and <code>.env</code> removed from Git.</dd>
             <dt>Checked by</dt><dd>459 tests; 19 questions in 33 sessions passed with <code>claude-sonnet-5-5</code>. Accepted 2026-12-01.</dd>
             <dt>Limitation</dt><dd>One model and one client version. No interactive session, Windows or <code>claude mcp add</code> check.</dd>
-            <dt>Open</dt><dd><code>OQ-60</code>: records beyond the newest 100.</dd>
+            <dt>Left open</dt><dd><code>OQ-60</code>: records beyond the newest 100. Closed in milestone 11.</dd>
         </dl>
     </section>
 
@@ -128,12 +128,13 @@
     </section>
 
     <section class="card milestone next" id="m11">
-        <h2>11. Testing and documentation <span class="badge next">Next</span></h2>
-        <p><strong>Not planned or approved.</strong> Draft from the roadmap.</p>
+        <h2>11. Testing and documentation <span class="badge next">In review</span></h2>
         <dl>
             <dt>Objective</dt><dd>Confidence and handover.</dd>
-            <dt>Draft scope</dt><dd>Gap-filling tests, failure tests, setup and architecture documents.</dd>
-            <dt>Done when</dt><dd>Agreed tests pass; a fresh setup works from the documents alone.</dd>
+            <dt>Delivered</dt><dd>Failure tests, a password lockout, two defects fixed (an unresponsive database held a call without end; a rate-limited call gave no reason), updated documents and two decision records.</dd>
+            <dt>Checked by</dt><dd>651 tests; Claude Code after token expiry and over the rate limit; a fresh setup from the README in an isolated copy. Awaiting acceptance.</dd>
+            <dt>Limitation</dt><dd>See "Known limitations" in <code>README.md</code>.</dd>
+            <dt>Not tried</dt><dd>A sign-in in a real browser, an interactive session during expiry, Windows.</dd>
         </dl>
     </section>
 </main>

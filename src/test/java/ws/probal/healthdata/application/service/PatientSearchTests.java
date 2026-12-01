@@ -1,16 +1,22 @@
 package ws.probal.healthdata.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import ws.probal.healthdata.domain.patient.Patient;
 import ws.probal.healthdata.domain.query.Bounded;
+import ws.probal.healthdata.domain.query.InvalidRequestException;
 import ws.probal.healthdata.support.RetrievalTest;
 
 /** Matching, ordering and the limit of the patient search and the lab test list. */
@@ -61,6 +67,35 @@ class PatientSearchTests extends RetrievalTest {
         assertThat(found.truncated()).isTrue();
         assertThat(found.items()).hasSize(10).extracting(Patient::givenName)
                 .startsWith("Aaron", "Given10").isSorted();
+    }
+
+    @ParameterizedTest(name = "mrn {0}, family name {1}, born {2}")
+    @CsvSource(nullValues = "-", textBlock = """
+            -,          -,           -
+            -,          Testpatient, -
+            -,          -,           1968-03-14
+            SYN-000001, Testpatient, -
+            SYN-000001, -,           1968-03-14
+            SYN-000001, Testpatient, 1968-03-14
+            """)
+    void takesEitherTheMrnOrTheNameWithTheBirthDate(String mrn, String familyName,
+            LocalDate born) {
+        assertThatThrownBy(() -> search.search(CALLER, Optional.ofNullable(mrn),
+                Optional.ofNullable(familyName), Optional.ofNullable(born)))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("Give either mrn alone, or familyName together with dateOfBirth");
+    }
+
+    static Stream<String> unacceptableNames() {
+        return Stream.of("", "   ", "Test\npatient", "Test\u0000", "T".repeat(101));
+    }
+
+    @ParameterizedTest
+    @MethodSource("unacceptableNames")
+    void refusesANameThatIsNotShortText(String familyName) {
+        assertThatThrownBy(() -> byName(familyName))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("familyName must be 1 to 100 characters of text");
     }
 
     @Test

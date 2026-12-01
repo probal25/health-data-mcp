@@ -7,3 +7,7 @@ spring:
     # May insert and update, but not delete or change the schema.
     username: healthdata_loader
     password: ${DB_LOADER_PASSWORD:}
+    hikari:
+      data-source-properties:
+        # No limit: a large load may leave the connection silent for longer.
+        socketTimeout: 0

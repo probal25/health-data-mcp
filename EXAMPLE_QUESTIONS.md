@@ -8,7 +8,7 @@ Review these questions when a tool description, the server instructions or a res
 ## Before a check
 
 1. Load the `small` dataset with the default `as-of-date` and `seed` (see `README.md`).
-2. Build the jar: `./mvnw package`.
+2. Select Java 21 (`sdk env`) and build the jar: `./mvnw package`.
 3. From the project root, start a **new session for each question**:
 
 ```sh

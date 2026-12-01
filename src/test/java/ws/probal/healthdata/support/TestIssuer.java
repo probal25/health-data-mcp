@@ -5,6 +5,8 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
@@ -33,11 +35,14 @@ public final class TestIssuer {
     private final RSAKey key = newKey();
     private final String address;
 
-    private TestIssuer() {
+    private TestIssuer(int port) {
+        this.address = "http://localhost:" + port;
+    }
+
+    private void listen(int port) {
         try {
             HttpServer server = HttpServer.create(
-                    new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-            address = "http://localhost:" + server.getAddress().getPort();
+                    new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
             String metadata = """
                     {"issuer":"%1$s","jwks_uri":"%1$s/keys",
                      "authorization_endpoint":"%1$s/authorize","token_endpoint":"%1$s/token",
@@ -60,8 +65,28 @@ public final class TestIssuer {
         }
     }
 
+    /** A running issuer on a free port. */
     public static TestIssuer start() {
-        return new TestIssuer();
+        TestIssuer issuer = notYetRunning(freePort());
+        issuer.run();
+        return issuer;
+    }
+
+    /** An issuer that signs tokens but answers nothing until {@link #run}. */
+    public static TestIssuer notYetRunning(int port) {
+        return new TestIssuer(port);
+    }
+
+    public void run() {
+        listen(URI.create(address).getPort());
+    }
+
+    private static int freePort() {
+        try (ServerSocket socket = new ServerSocket(0, 0, InetAddress.getLoopbackAddress())) {
+            return socket.getLocalPort();
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
     }
 
     public String address() {

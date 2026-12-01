@@ -39,6 +39,9 @@ class HttpRateLimitTests extends HttpServerTest {
         assertThat(refused.statusCode()).isEqualTo(429);
         assertThat(Long.parseLong(refused.headers().firstValue("Retry-After").orElseThrow()))
                 .isBetween(1L, 60L);
+        // The same wait in words, for a client that shows only the body.
+        assertThat(refused.body()).isEqualTo("Too many tool calls. Try again in "
+                + refused.headers().firstValue("Retry-After").orElseThrow() + " seconds.");
         try (var owner = connect(TestPostgres.OWNER)) {
             assertThat(queryLong(owner, "SELECT count(*) FROM access_audit")).isZero();
         }

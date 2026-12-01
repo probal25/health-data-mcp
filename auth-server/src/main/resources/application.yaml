@@ -32,6 +32,10 @@ healthdata:
   auth:
     # The only server tokens are issued for. It becomes the audience of every token.
     resource: http://localhost:8090/mcp
+    # This many wrong passwords in a row lock a user for this long.
+    lockout:
+      max-failures: 5
+      duration: 5m
     # The user names match the patient assignments the data loader writes.
     users:
       clinician-a: ${AUTH_CLINICIAN_A_PASSWORD:}

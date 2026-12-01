@@ -5,17 +5,22 @@ Design: [PROPOSED_ARCHITECTURE.md](PROPOSED_ARCHITECTURE.md).
 Purpose of each package and file: [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
 Visual progress tracker: open [docs/progress/index.html](docs/progress/index.html) in a browser.
 
-Current stage: milestone 10B (sign-in over HTTP). Eight read-only MCP tools retrieve the synthetic data.
+Current stage: milestone 11 (testing and documentation), awaiting review. Eight read-only MCP tools retrieve the synthetic data.
 
 Over STDIO the local developer can read every synthetic patient. Over HTTP a signed-in user reads only
 assigned patients. Both are for use on one machine only.
 
 ## Requirements
 
-- JDK 21 (with SDKMAN: `sdk env`, which reads `.sdkmanrc`)
+- JDK 21
 - Docker
+- Claude Code, to connect a client (checked with 2.1.333)
 
 Maven is provided by the wrapper (`./mvnw`).
+
+**Every new terminal needs Java 21** before any command in this file: with SDKMAN run `sdk env`
+(it reads `.sdkmanrc`), otherwise set `JAVA_HOME` to a JDK 21. With an older Java the build fails
+with `COMPILATION ERROR`.
 
 ## First run
 
@@ -32,6 +37,7 @@ docker compose up -d --wait # start PostgreSQL 18 on localhost:5434
 ```
 
 Compose stops with `required variable ... is missing a value` when `.env` is missing or incomplete.
+`./mvnw verify` does not test the sign-in server; see "Tests".
 
 ### Windows PowerShell
 
@@ -48,6 +54,18 @@ docker compose up -d --wait
 .\mvnw.cmd spring-boot:run
 ```
 
+## Tests
+
+The project holds two separate Maven projects, so there are two commands. Both run from the project
+root and need no `.env`. The first needs Docker.
+
+```sh
+./mvnw verify                            # the MCP server, loader and database
+./mvnw -f auth-server/pom.xml verify     # the sign-in server
+```
+
+[EXAMPLE_QUESTIONS.md](EXAMPLE_QUESTIONS.md) checks by hand what tests cannot: how a model uses the tools.
+
 ## MCP server
 
 The `stdio` profile serves MCP revision `2026-07-28` over standard input and output, to a client
@@ -55,10 +73,10 @@ that starts the process itself. It has no authentication: use it locally only.
 
 ### Connect Claude Code
 
-The database must be migrated and loaded (see "First run"), and `JAVA_HOME` must point to a JDK 21.
-From the project root:
+The database must be migrated and loaded (see "First run"). From the project root:
 
 ```sh
+sdk env                     # Java 21, which also sets JAVA_HOME
 docker compose up -d --wait
 ./mvnw package              # builds target/health-data-mcp-0.1.0-SNAPSHOT.jar
 claude --strict-mcp-config --mcp-config mcp/claude-code.json
@@ -87,6 +105,8 @@ In PowerShell, build with `.\mvnw.cmd package` and register on one line:
 ```powershell
 claude mcp add health-data -- "$env:JAVA_HOME\bin\java.exe" -jar "$PWD\target\health-data-mcp-0.1.0-SNAPSHOT.jar" --spring.profiles.active=stdio
 ```
+
+To remove it again: `claude mcp remove health-data`.
 
 The configuration file has been tried on macOS only, not on Windows.
 
@@ -123,10 +143,12 @@ The `http` profile serves the same tools on `http://localhost:8090/mcp` to signe
 3. Start the sign-in server, and in a second terminal the MCP server, both from the project root:
 
 ```sh
+sdk env
 ./mvnw -f auth-server/pom.xml spring-boot:run
 ```
 
 ```sh
+sdk env
 "$JAVA_HOME/bin/java" -jar target/health-data-mcp-0.1.0-SNAPSHOT.jar --spring.profiles.active=http
 ```
 
@@ -150,10 +172,14 @@ claude --strict-mcp-config --mcp-config mcp/claude-code-http.json
 | `clinician-b` | `AUTH_CLINICIAN_B_PASSWORD` | `SYN-000009` to `SYN-000015` |
 | `clinician-none` | `AUTH_CLINICIAN_NONE_PASSWORD` | Nobody |
 
-- A sign-in lasts 1 hour. Then run `claude mcp login health-data-http` again.
+- A sign-in lasts 1 hour. Afterwards `/mcp` shows that the server needs authentication, Claude has none
+  of its tools and says it cannot answer. Run `claude mcp login health-data-http` again.
+- Five wrong passwords in a row lock that user for 5 minutes, even for the right password. The page
+  looks the same as for a wrong password; the sign-in server logs the lock. A restart clears it.
 - To change user, run `claude mcp logout health-data-http` and restart the sign-in server, because the
   browser may still be signed in there. Then log in again.
-- A user may make 60 tool calls in any 60 seconds; more are refused with status 429.
+- A user may make 60 tool calls in any 60 seconds; more are refused with status 429 and a message
+  saying how long to wait.
 - Refused requests are logged by the MCP server; refused patient access is in the audit log.
 - To remove the registration: `claude mcp remove health-data-http`.
 
@@ -250,6 +276,21 @@ Patients with known cases (generated patients start at `SYN-000101`):
 | `SYN-000012` | Born on 29 February, sex unknown |
 | `SYN-000013`, `SYN-000014` | Identical names |
 | `SYN-000015` | Very long and instruction-like free text |
+
+## Known limitations
+
+| Area | Limitation |
+|---|---|
+| Use | One developer machine and synthetic data only. Not a medical or compliant system |
+| Platforms | Checked on macOS. The last recorded use of Windows was at milestone 5; the sign-in server, HTTP and the client configurations have not been tried there |
+| Transport security | Plain HTTP, although the MCP specification requires HTTPS for sign-in endpoints |
+| Sign-in | No refresh token or token revocation; no `iss` in the sign-in answer; keys change when the sign-in server restarts, and old tokens work until the MCP server fetches the new keys |
+| Lockout and rate limit | Kept in memory, for one server. Anyone on the machine can lock a demonstration user |
+| STDIO | No authentication and no rate limit |
+| Requests | The HTTP server sets no limit on the size of a request |
+| Tool errors | A rejected argument may be reported twice in one message. A number too large for the argument type gives an unfiltered library message (`OQ-53`) |
+| Lists | At most the 100 newest records (`OQ-60`) |
+| Audit log | Read with SQL; the administrator can change it; no retention rules |
 
 ## Code sets
 

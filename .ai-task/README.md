@@ -4,7 +4,7 @@ Handoff notes so a new AI session can continue this project.
 
 ## Start a new session with this prompt
 
-> Read `.ai-task/README.md`, `.ai-task/progress.md` and `.ai-task/next-plan.md`, then plan milestone 10 and wait for my approval.
+> Read `.ai-task/README.md`, `.ai-task/progress.md` and `.ai-task/next-plan.md`, then continue with the next plan. Wait for my approval before changing files for new work.
 
 ## Read in this order
 

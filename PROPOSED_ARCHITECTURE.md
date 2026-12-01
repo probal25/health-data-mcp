@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Document status** | Schema design, project setup, migration, retrieval and synthetic data decisions approved on 2026-11-30; other areas awaiting review |
+| **Document status** | The decisions in section 12 are approved (2026-11-30 and 2026-12-01). Anything still marked Proposed is not confirmed |
 | **Date** | 2026-12-01 |
-| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented and accepted on 2026-12-01. Milestone 10B (sign-in over HTTP) implemented and accepted on 2026-12-01. |
+| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented and accepted on 2026-12-01. Milestone 10B (sign-in over HTTP) implemented and accepted on 2026-12-01. Milestone 11 (testing and documentation) implemented on 2026-12-01, awaiting review. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -15,7 +15,7 @@
 | **Proposed** | A recommendation in this document that has not been confirmed |
 | **Pending** | An open decision, listed in [section 12](#12-open-questions-and-pending-decisions) as `OQ-n` |
 
-The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2, the migration decisions in section 12.3, the retrieval decisions in section 12.4, the synthetic data decisions in section 12.5 and the MCP server decisions in section 12.6 were accepted on 2026-11-30, the tool decisions in section 12.7, the connection decisions in section 12.8 and the access decisions in section 12.9 on 2026-12-01. Anything else not marked **Approved** is not final.
+The schema recommendations (the database design in section 6, the schema choices in section 5 and the decisions in section 12.1), the project setup decisions in section 12.2, the migration decisions in section 12.3, the retrieval decisions in section 12.4, the synthetic data decisions in section 12.5 and the MCP server decisions in section 12.6 were accepted on 2026-11-30, the tool decisions in section 12.7, the connection decisions in section 12.8, the access decisions in section 12.9 and the testing decisions in section 12.10 on 2026-12-01. Anything else not marked **Approved** is not final.
 
 ## Table of Contents
 
@@ -328,6 +328,34 @@ Limitations and deviations:
 - The sign-in server has no limit on failed password attempts.
 - The rate limit is in memory, for one server (`OQ-71`). `check_health` and `list_lab_tests` count towards it.
 - Not tried before acceptance (no browser result was recorded): a real browser sign-in, an expired token in Claude Code, how Claude Code reacts to the rate limit, and Windows.
+
+### 2.14 Milestone 11 results (2026-12-01)
+
+| Check | Result |
+|---|---|
+| `./mvnw clean verify` on Java 21 | Passed: 627 tests (604 before) |
+| `./mvnw -f auth-server/pom.xml clean verify` | Passed: 24 tests (12 before) |
+| Coverage, MCP server | 97.1% of lines, 94.6% of branches; the rest is mostly code run only in a separate process |
+| Coverage, sign-in server | 97.6% of lines, 92.9% of branches |
+| New failure tests | Database unresponsive, dropping connections, out of connections; audit log not writable; sign-in server unreachable; senseless HTTP requests |
+| Deliberate fault: lockout disabled | Tests failed |
+| Claude Code, token expiry (7-minute token) | Used at about 3 minutes; after about 9 minutes the server showed "Needs authentication", no tools were offered and Claude said it could not answer. Signing in again worked |
+| Claude Code, rate limit (2 calls a minute) | Further calls were refused; after the fix below, Claude reported the wait and stopped |
+| Fresh setup from `README.md` | Passed after the Java correction below: isolated copy on macOS with its own containers and volume and an empty Maven cache; first run, both test commands without `.env`, STDIO, registration, sign-in over HTTP, audit query and a reload with the large dataset |
+
+Defects found and fixed:
+
+- **An unresponsive database held a call without end.** The test paused the database during a query and got no answer within 60 seconds: the 5-second query timeout needs the server to answer a cancel request. A 15-second driver `socketTimeout` now ends it. The `load` profile has no such limit, and `migrate` uses its own connection.
+- **A rate-limited call gave no reason.** Claude Code showed `Error POSTing to endpoint:` with nothing after it and repeated calls at once. The refusal now says how long to wait; in the repeated run Claude reported the wait and did not retry.
+- **The setup steps failed in a new terminal.** Where Java 8 is the default, the build and the sign-in server stopped with `COMPILATION ERROR`. `README.md` now says that every terminal needs Java 21, and the command blocks select it. Claude Code as a requirement and the command to remove a registration were also added.
+
+In the fresh setup the database port was 5435, sign-in used `--no-browser` with a script, and questions ran in non-interactive sessions.
+
+Found and not changed (see `README.md`, "Known limitations"): a rejected argument can appear twice in one error message, and the HTTP server accepted a 2 MB argument before rejecting it.
+
+Also observed: a token lasting 1 minute was not used by Claude Code at all, which showed the server as needing authentication right after sign-in. The cause was not examined.
+
+Not tried: a real browser sign-in, an interactive Claude Code session during expiry or rate limiting, and Windows.
 
 ---
 
@@ -1131,11 +1159,12 @@ Conceptual output (the response records in `mcp.response` define the exact shape
 | Database privilege | Application role limited to reading clinical tables and assignments, and adding audit entries | **Approved** |
 | Minimization | No national identifiers, addresses, phone numbers, email or clinical notes | **Approved** |
 | Authentication | None over STDIO, local use only; over HTTP an access token from the local sign-in server | **Approved** (`OQ-4`, `OQ-62`) |
+| Password guessing | Five wrong passwords in a row lock that user for 5 minutes | **Approved** (`OQ-74`, `OQ-77`) |
 | Authorization | One service-layer check: may this caller read this patient? Over STDIO the local developer reads everything; in the `http` profile only assigned patients | **Approved** (`OQ-18`, `OQ-63`, `OQ-64`) |
-| Input validation | Strict types, formats and limits; parameterized queries | Proposed |
-| Errors | Generic messages with a correlation identifier; no SQL, stack traces or hints about other patients | Proposed |
-| Logging | No clinical values, names or secrets in application logs | Proposed |
-| Secrets | Supplied through the environment, never committed | Proposed |
+| Input validation | Strict types, formats and limits; parameterized queries | **Approved** (`OQ-80`) |
+| Errors | Generic messages with a correlation identifier; no SQL, stack traces or hints about other patients | **Approved** (`OQ-80`) |
+| Logging | No clinical values, names or secrets in application logs | **Approved** (`OQ-80`) |
+| Secrets | Supplied through the environment, never committed | **Approved** (`OQ-80`) |
 | Audit log | Every patient access decision and search is recorded before data is returned | **Approved** (`OQ-3`, `OQ-65` to `OQ-67`) |
 
 ### 8.2 Transport determines what security is possible
@@ -1177,23 +1206,30 @@ Conceptual output (the response records in `mcp.response` define the exact shape
 
 ## 9. Testing Strategy
 
-**Status:** Proposed. Tests are written within each milestone.
+**Status:** **Approved** (`OQ-80`). Tests are written within each milestone. The commands are in `README.md`, and each test class is listed in `PROJECT_STRUCTURE.md`.
 
-| Category | What it validates | Approach |
+| Category | What it validates | How it is done |
 |---|---|---|
-| Unit | Domain rules such as age calculation, date-range logic and limits | JUnit 6, no framework or database |
-| Repository integration | Queries, mappings, migrations and that each constraint rejects invalid data | Testcontainers with real PostgreSQL |
-| Service layer | Use-case behaviour, result assembly, ordering, truncation, empty results | Unit tests with substitutes, plus integration tests for key paths |
-| MCP tool | Argument mapping, output schema, error mapping; adapters stay thin | Call adapters directly with the service substituted |
-| Protocol compatibility | `tools/list` and `tools/call` over the real transport with the chosen revision; clean STDIO output | Official SDK client in tests; MCP Inspector and Claude Code manually |
-| Authorization | Allowed and denied patients, missing identity, indistinguishable denial and not-found, all tools covered | Matrix of caller, tool and patient |
-| Validation | Missing, malformed, oversized and reversed inputs; injection strings treated as literals | Parameterized tests |
-| Error handling | Correct protocol vs tool errors; no sensitive details leaked | Inspect actual responses and logs |
-| Database failure | Unavailable database, timeouts, exhausted connections, recovery | Stop or delay the test container |
+| Unit | Domain rules, input parsing, response mapping, error boundary, rate limit, lockout | JUnit 6 without a database |
+| Database | Migrations, every constraint and trigger, concurrent writes, roles, query plans | Testcontainers with real PostgreSQL |
+| Service | Use-case behaviour, ordering, limits, access check and audit | The application on a real database; substitutes for access rules |
+| Data | The synthetic data obeys the cross-table rules and contains every scenario | SQL rules and service calls |
+| MCP protocol | Discovery, listing and calls; clean standard output; process end | The official SDK client, and the server as a separate process |
+| HTTP and sign-in | Token checks, `Origin`, rate limit, sign-in with PKCE, lockout | The running application; a test issuer signs tokens |
+| Authorization | Allowed and refused patients, identical refusal and not-found, audit entries | Matrix of caller, operation and patient |
+| Failure | Database stopped, unresponsive, dropping connections or out of connections; audit log not writable; sign-in server unreachable; senseless requests | Pause the container, hold the only connection, revoke a grant |
+| Architecture | Package dependency rules | ArchUnit |
 
-Also proposed: check that migrations build an empty database, that synthetic data passes cross-table rules, and that module dependency rules hold.
+Coverage is measured on request, with no threshold (`OQ-78`):
 
-Automated tests cannot fully verify that a model chooses the right tool or reads results correctly. Keep a small set of example questions with expected tool calls and review them when descriptions change.
+```sh
+J=org.jacoco:jacoco-maven-plugin:0.8.14
+./mvnw clean "${J}:prepare-agent" verify "${J}:report"     # report in target/site/jacoco/
+```
+
+Work done in a separate server process, as over STDIO, is not counted.
+
+Tests cannot show that a model chooses the right tool or reads results correctly. `EXAMPLE_QUESTIONS.md` holds questions with expected tool calls; review them when descriptions change.
 
 ---
 
@@ -1317,11 +1353,31 @@ Split out a separate service only for a concrete reason, such as independent sca
 - **Trade-offs:** Synthetic data is cleaner and simpler than reality.
 - **Consequences:** Deliberately include awkward cases, and never treat success on synthetic data as production readiness.
 
+### ADR-11: Spring Authorization Server issues tokens (Approved)
+
+- **Context:** The HTTP transport needs signed-in users on a developer machine.
+- **Problem:** The server must identify callers without writing its own sign-in protocol.
+- **Decision:** A separate small application using Spring Authorization Server, with one public client and demonstration users (`OQ-62`).
+- **Alternatives:** Keycloak; tokens signed by a test tool.
+- **Reasoning:** Stays within Spring and shows the parts of OAuth. The MCP server only checks tokens, so the issuer can be replaced.
+- **Trade-offs:** Features a product provides, such as lockout, refresh and user management, must be built or are missing. It does not handle the `resource` parameter itself (section 2.12). Keycloak was the recommendation at the time.
+- **Consequences:** Local demonstration only. Replace it with an identity provider before any wider use (section 8.4).
+
+### ADR-12: Record access before disclosure (Approved)
+
+- **Context:** Every patient access must be traceable.
+- **Problem:** A log written after the answer, or on a best effort basis, can miss a disclosure.
+- **Decision:** The audit entry is committed before data is read, and the request fails if it cannot be written (`OQ-66`). The application may add entries but not read or change them (`OQ-65`).
+- **Alternatives:** Log files; asynchronous writing; database triggers, which cannot see reads.
+- **Reasoning:** No unrecorded disclosure, enforced in one place in the service layer.
+- **Trade-offs:** Reading now depends on writing, and each request costs a transaction. An entry records the decision, not that the client received the answer.
+- **Consequences:** An audit table that cannot be written stops all patient access.
+
 ---
 
 ## 12. Open Questions and Pending Decisions
 
-Sections 12.1 to 12.9 record approved decisions. Section 12.10 lists the pending ones.
+Sections 12.1 to 12.10 record approved decisions. Section 12.11 lists the pending ones.
 
 ### 12.1 Approved schema decisions (2026-11-30)
 
@@ -1458,17 +1514,28 @@ Approved with the milestone 8 plan:
 | OQ-72 | Oversized-number errors in 10B (`OQ-53`) | Stay accepted | Wrap the tool specifications | The server leaves the developer machine |
 | OQ-73 | What counts towards the rate limit? | Tool calls only | Every request | Other requests are abused |
 
-### 12.10 Pending
+### 12.10 Approved testing decisions (milestone 11, 2026-12-01)
 
-| ID | Question | Options | Recommendation |
-|---|---|---|---|
-| OQ-60 | Should records beyond the 100 newest be retrievable? | Keep the limit; add a date filter; add paging | Keep it until a real need appears: the limit also restricts bulk retrieval |
+| ID | Question | Approved decision | Alternatives not chosen | Revisit if |
+|---|---|---|---|---|
+| OQ-60 | Records beyond the 100 newest | Keep the limit; question closed | A date filter; paging | A real need appears |
+| OQ-74 | Limit wrong passwords? | Yes, a simple lockout | Leave it as a limitation (the recommendation) | An identity provider replaces the sign-in server |
+| OQ-75 | Windows | Recorded as untested | The owner tests it first | Windows is used again |
+| OQ-76 | Who checks the fresh setup? | The assistant, in an isolated copy | The owner by hand; both | |
+| OQ-77 | Lockout rule | 5 wrong passwords in a row, 5 minutes, in memory; success resets; attempts while locked do not extend it | A delay on each attempt | A user is locked out by others |
+| OQ-78 | Coverage | Measured on request; no `pom.xml` change or threshold | An enforced percentage | |
+| OQ-79 | Defects found by new tests | Small ones fixed within the milestone; design or tool behaviour changes asked first | Record only | |
+| OQ-80 | Built and accepted proposals | Section 8.1, section 9, the tool catalogue and the roadmap approved | Leave as Proposed | |
+
+### 12.11 Pending
+
+No open question.
 
 ---
 
 ## 13. Implementation Roadmap
 
-**Status:** the roadmap is Proposed. The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 9, 10A and 10B are accepted (sections 2.4 to 2.13). 11 has not started.
+**Status:** **Approved** (`OQ-80`). The decisions behind milestones 1 and 2 and the project setup choices are approved. Milestones 3 to 9, 10A and 10B are accepted (sections 2.4 to 2.13). 11 is built and awaits review (section 2.14).
 
 > **Ordering risks.** Security and testing appear late (milestones 10 and 11). To avoid retrofitting, add tests in every milestone, create the access-policy interface in milestone 5, and keep the server local until milestone 10. Milestone 5 tests need small fixtures before the full dataset arrives in milestone 6.
 
@@ -1487,7 +1554,7 @@ Approved with the milestone 8 plan:
 | 10B | **Sign-in over HTTP:** known callers | Streamable HTTP, Spring Authorization Server, rate limiting | OAuth concepts, Spring Security, threat modelling | Matrix passes over HTTP; unauthorized access is refused and logged |
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 
-**Next step:** plan milestone 11. Implementation waits for your approval.
+**Next step:** review milestone 11. No later milestone is planned.
 
 ---
 

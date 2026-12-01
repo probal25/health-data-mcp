@@ -194,10 +194,19 @@ A separate Maven project, used only for local sign-in. Paths are below
 |---|---|
 | `AuthServerApplication`, `AuthProperties` | Starts the server; its users and the MCP address |
 | `DemoUsersConfiguration` | Demonstration users with hashed passwords from `.env` |
+| `LoginLockout` | Locks a user for a while after several wrong passwords |
 | `TokenAudienceConfiguration` | Every token is for the MCP server |
 | `ResourceIndicatorFilter` | Refuses a request for a token for another server |
 
-Its tests, `SignInTests` and `DemoUsersTests`, run with `./mvnw -f auth-server/pom.xml verify`.
+Its tests run with `./mvnw -f auth-server/pom.xml verify`:
+
+| Test file | What it checks or provides |
+|---|---|
+| `SignInTest` | Base class: the running server and the steps of a sign-in |
+| `SignInTests` | PKCE, redirect address, token content and audience |
+| `SignInLockoutTests` | The lock as a browser meets it |
+| `LoginLockoutTests` | When a user is locked and when the lock ends |
+| `DemoUsersTests` | Passwords are required, hashed and not printed |
 
 ## Configuration and database
 
@@ -238,14 +247,18 @@ Paths are below `src/test/java/ws/probal/healthdata/`.
 | | `SyntheticData` | Builds and loads the synthetic dataset |
 | | `HttpServerTest`, `TestIssuer` | The application over HTTP, trusting tokens signed by the test |
 | | `ServerCommand`, `RunningServer` | Start the server as a separate process |
+| | `TestDatabaseFaults` | Pause a test database or drop its connections |
 | `mcp` | `McpProtocolTests` | The MCP SDK client discovers, lists and calls |
 | | `StdioProcessTests` | Clean standard output, and when the process ends |
 | | `ToolCallTests` | Every tool on the synthetic dataset, and rejected calls |
 | | `DatabaseOutageTests` | A stopped database is reported without details |
+| | `DatabaseRecoveryTests` | An unresponsive database ends calls in bounded time; the server recovers |
 | | `McpStartupTests` | The default profile serves nothing; unsafe profile combinations are refused |
 | `mcp.http` | `HttpAccessTests` | Token checks, `Origin`, and the access matrix over HTTP |
 | | `HttpRateLimitTests`, `SlidingWindowLimiterTests` | The rate limit |
 | | `TokenToolCallerTests` | The caller comes from a verified token or not at all |
+| | `HttpFailureTests` | No data or internals when the database, audit log or request fails |
+| | `SignInServerOutageTests` | Nobody gets in while the sign-in server is unreachable |
 | `mcp.tool` | `HealthToolTests`, `LabResultToolTests`, `ClinicalToolTests` | Argument and response mapping |
 | `mcp.input` | `DateInputsTests` | Accepted and rejected dates |
 | `mcp.response` | `EncounterEntryTests` | The free-text length limit |

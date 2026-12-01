@@ -15,6 +15,10 @@ spring:
     hikari:
       # Milliseconds. Reports an unavailable database quickly (default 30 seconds).
       connection-timeout: 5000
+      data-source-properties:
+        # Seconds. Gives up on a connection that stays silent, because the query timeout
+        # below needs an answering database to cancel a query. Must be the longer one.
+        socketTimeout: 15
   jdbc:
     template:
       # A database that accepts connections but does not answer must not hold a caller.

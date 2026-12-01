@@ -19,13 +19,12 @@
 <main>
     <ul class="legend">
         <li><span class="badge done">Done</span> approved or accepted</li>
-        <li><span class="badge next">Next</span> to be planned</li>
-        <li><span class="badge proposed">Proposed</span> on the roadmap, not approved</li>
+        <li><span class="badge next">In review</span> built, waiting for acceptance</li>
         <li><span class="badge future">Future</span> idea, not committed</li>
     </ul>
 
     <h2>Progress: 11 of 12 milestones done</h2>
-    <div class="bar" role="img" aria-label="Milestones 1 to 10B done, 11 next">
+    <div class="bar" role="img" aria-label="Milestones 1 to 10B done, 11 in review">
         <span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="done"></span><span class="next"></span>
     </div>
     <ol class="roadmap">
@@ -40,23 +39,23 @@
         <li><a class="done" href="milestones.html#m9"><strong>9. Connect Claude Code</strong><span class="badge done">Done</span></a></li>
         <li><a class="done" href="milestones.html#m10a"><strong>10A. Access rules and audit</strong><span class="badge done">Done</span></a></li>
         <li><a class="done" href="milestones.html#m10b"><strong>10B. Sign-in over HTTP</strong><span class="badge done">Done</span></a></li>
-        <li><a class="next" href="milestones.html#m11"><strong>11. Testing and documentation</strong><span class="badge next">Next</span></a></li>
+        <li><a class="next" href="milestones.html#m11"><strong>11. Testing and documentation</strong><span class="badge next">In review</span></a></li>
     </ol>
 
     <h2>What we are doing now</h2>
     <div class="grid">
-        <section class="card">
-            <h3>In progress</h3>
-            <p>No milestone is being built. 10B was accepted on 2026-12-01.</p>
-        </section>
         <section class="card next">
-            <h3>Up next <span class="badge next">Next</span></h3>
-            <p>Plan milestone 11: testing and documentation. Nothing in it is approved yet.</p>
+            <h3>In review <span class="badge next">In review</span></h3>
+            <p>Milestone 11: testing and documentation. Built and tested; waiting for acceptance.</p>
+        </section>
+        <section class="card">
+            <h3>Up next</h3>
+            <p>Nothing planned. Milestone 11 is the last on the roadmap.</p>
         </section>
         <section class="card">
             <h3>Still open</h3>
             <ul>
-                <li><code>OQ-60</code>: should records beyond the newest 100 be retrievable? Recommendation: keep the limit for now.</li>
+                <li>A sign-in in a real browser has no recorded result.</li>
                 <li>Nothing since milestone 8 is pushed.</li>
             </ul>
         </section>
@@ -74,15 +73,15 @@
                 <li>An audit log of every patient access</li>
                 <li>Over HTTP, signed-in users read only assigned patients; over STDIO the local developer reads everything</li>
                 <li>A limit on tool calls for each signed-in user</li>
-                <li>616 automated tests and 19 example questions</li>
+                <li>651 automated tests and 19 example questions</li>
             </ul>
         </section>
-        <section class="card proposed">
-            <h3>Finished product, after milestone 11 <span class="badge proposed">Proposed</span></h3>
+        <section class="card next">
+            <h3>Added by milestone 11 <span class="badge next">In review</span></h3>
             <ul>
-                <li>Everything built today, plus:</li>
-                <li>Gap-filling and failure tests</li>
-                <li>A fresh setup that works from the documents alone</li>
+                <li>Tests for database, sign-in server and request failures</li>
+                <li>A lockout after wrong passwords</li>
+                <li>A setup checked from the README alone, on macOS</li>
             </ul>
         </section>
     </div>
