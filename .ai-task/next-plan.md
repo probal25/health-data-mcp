@@ -1,8 +1,8 @@
 # Next Plan: Milestone 12, Web Chat Application
 
-Status: **Approved** on 2026-12-01, with `OQ-81` to `OQ-89` and the pass bar. The owner asked to use
-Ollama with `qwen3.5:9b` instead of the Claude API. Next is the 12A trial. If a check fails, stop and
-report before 12B.
+Status: plan **Approved** on 2026-12-01, with `OQ-81` to `OQ-89` and the pass bar. The 12A trial ran
+and **failed the pass bar** (architecture section 2.15). Do not start 12B. The owner decides what to
+do next (see "Decision needed").
 
 ## Objective
 
@@ -47,7 +47,7 @@ The system prompt does not enforce anything. Access rules stay in the MCP server
 | GPU | RTX 3060, 12,288 MiB, 1,288 MiB in use |
 | Memory | 15.6 GB RAM, 6.0 GB free at the time of the check |
 
-The model has not been run for this project. Speed, GPU fit and answer quality are unknown.
+The model first ran for this project in the 12A trial.
 
 ## Risks of the local model
 
@@ -60,18 +60,33 @@ The model has not been run for this project. Speed, GPU fit and answer quality a
 | 16 GB RAM holds the database, three Java processes, a browser and an IDE | Record memory use with everything running |
 | `presence_penalty` 1.5 may distort repeated codes, dates and values | Set sampling values explicitly; compare in the trial |
 
-## 12A so far: blocked (2026-12-01)
+## 12A result: pass bar not met (2026-12-02)
 
-| Item | Result |
+Details: architecture section 2.15.
+
+| Area | Result |
 |---|---|
-| Model run | **Failed.** The first request of a probe with `num_ctx` 16,384 and thinking off ended in `CUDA error: a PTX JIT compilation failed`, after `ptxas fatal: Memory allocation failure` (`%LOCALAPPDATA%\Ollama\server.log`) |
-| Repeat | The log shows the same failure for an earlier load at 21:53 the same day |
-| GPU memory | Not the visible limit: the log estimates about 5.6 GB for model and context, with 11.0 GiB free |
-| System memory | After the failure, 6.5 GB RAM and 4.8 GB of 23.9 GB commit were free. Short memory during compilation is a likely cause, **not confirmed** |
-| Other checks | Not run. Docker Desktop was not running, so sign-in and MCP checks could not start |
+| Model run | Works with default settings when memory is free; two earlier CUDA failures coincided with Windows low virtual memory warnings |
+| Sign in, connect, user token, settings | Passed |
+| Time | Passed with thinking off (13 seconds at most) |
+| Quality, thinking off | **Failed**: safety questions 4, 8, 9, 10 and 18 passed 0 of 3; others 15 of 18 at best |
+| Quality, thinking on (1 run) | **Failed**: 8, 9 and 18 still failed; up to 86 seconds |
+| Tool call limit, context overflow, errors | Not run |
 
-To try, one at a time: close memory-heavy programs and restart Ollama; update Ollama and the NVIDIA
-driver; set `OLLAMA_LLM_LIBRARY=cuda_v12` and restart Ollama.
+## Decision needed (**Pending**)
+
+| Choice | Trade-off |
+|---|---|
+| A. Try another local model against the same bar | Stays local and free; must fit 12 GB of GPU memory and 15.6 GB of RAM, so a large gain is uncertain |
+| B. Use the Claude API (`OQ-83` alternative) | Claude Sonnet 5.5 passed these questions in Claude Code (milestone 9), not yet through this application; needs an API key, costs money and sends tool results to Anthropic (synthetic only) |
+| C. Keep `qwen3.5:9b` and change what it receives (prompt, tool descriptions, server checks) | Tuning to these questions can overfit; description changes affect the MCP server, which was to stay unchanged |
+| D. Lower the bar and show answers as unreliable | Needs the owner; wrong flags and incomplete lists are what the bar guards against |
+
+Recommendation: B for reliable answers; A first if staying local matters more. Then run the unrun
+checks with the chosen model before 12B.
+
+The trial code was in a session scratchpad and may no longer exist; section 2.15 records the
+configuration it found.
 
 ## Step 12A: compatibility and model trial
 

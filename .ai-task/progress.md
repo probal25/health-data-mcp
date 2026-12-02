@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 
 ## Status
 
@@ -18,7 +18,7 @@ Last updated: 2026-12-01
 | 10A. Access rules and audit | Reviewed and accepted by the owner on 2026-12-01 |
 | 10B. HTTP, sign-in, rate limiting | Reviewed and accepted by the owner on 2026-12-01 |
 | 11. Testing and documentation | Reviewed and accepted by the owner on 2026-12-01 |
-| 12. Web chat application | Plan approved on 2026-12-01; 12A trial blocked, the model fails to run (`next-plan.md`) |
+| 12. Web chat application | Plan approved on 2026-12-01; 12A trial failed the pass bar, awaiting the owner's decision (`next-plan.md`) |
 
 ## History
 
@@ -71,6 +71,7 @@ Last updated: 2026-12-01
 47. Owner asked to use Ollama with `qwen3.5:9b` instead of the Claude API. Checked the Windows machine and revised the plan and OQ-82, 83, 88 and 89 (still Pending).
 48. Owner approved the revised plan, OQ-81 to 89 and the pass bar.
 49. Started the 12A trial. `qwen3.5:9b` failed with a CUDA compilation error; stopped to report.
+74. Continued the trial. The model ran once memory was free; sign-in and per-user MCP access passed; `qwen3.5:9b` failed the pass bar. Stopped to report (architecture section 2.15).
 
 ## Repository state
 
