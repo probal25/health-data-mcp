@@ -1,8 +1,8 @@
 # Next Plan: Milestone 12, Web Chat Application
 
-Status: plan **Approved** on 2026-12-01, with `OQ-81` to `OQ-89` and the pass bar. The 12A trial ran
-and **failed the pass bar** (architecture section 2.15). Do not start 12B. The owner decides what to
-do next (see "Decision needed").
+Status: **Cancelled by the owner on 2026-12-02.** The web chat application will not be built; the
+owner uses Claude (Claude Code, milestone 9) as the chat client. The 12A trial failed the pass bar
+(architecture section 2.15). Nothing was built, and the text below is kept as a record only.
 
 ## Objective
 
@@ -73,7 +73,16 @@ Details: architecture section 2.15.
 | Quality, thinking on (1 run) | **Failed**: 8, 9 and 18 still failed; up to 86 seconds |
 | Tool call limit, context overflow, errors | Not run |
 
-## Decision needed (**Pending**)
+## Decision (2026-12-02): cancel milestone 12
+
+The owner's Claude Pro plan has no API credit (option B), `gemma4:12b` crashed on this machine and
+`qwen3:14b` could not be tested because Windows virtual memory (about 24 GB, fixed page files) ran out.
+The owner dropped the chat app. Options considered:
+
+The owner chose B, but has a Claude Pro subscription and no API credit. Pro does not cover API calls, so
+the chat application cannot call Claude until the owner adds prepaid API credit (a few dollars would
+cover the trial). Until then B is not approved to run. The owner can add credit, or choose another option.
+Options considered:
 
 | Choice | Trade-off |
 |---|---|

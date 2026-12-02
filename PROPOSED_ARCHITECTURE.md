@@ -4,7 +4,7 @@
 |---|---|
 | **Document status** | The decisions in section 12 are approved (2026-11-30 and 2026-12-01). Anything still marked Proposed is not confirmed |
 | **Date** | 2026-12-01 |
-| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented and accepted on 2026-12-01. Milestone 10B (sign-in over HTTP) implemented and accepted on 2026-12-01. Milestone 11 (testing and documentation) implemented and accepted on 2026-12-01. Milestone 12 (web chat application) planned and approved on 2026-12-01; its 12A trial failed the pass bar (section 2.15), not built. |
+| **Stage** | Milestone 7 (MCP server) implemented on 2026-11-30 and accepted on 2026-12-01. Milestone 8 (initial tools) implemented and accepted on 2026-12-01. Milestone 9 (connect Claude Code) implemented and accepted on 2026-12-01. Milestone 10A (access rules and audit) implemented and accepted on 2026-12-01. Milestone 10B (sign-in over HTTP) implemented and accepted on 2026-12-01. Milestone 11 (testing and documentation) implemented and accepted on 2026-12-01. Milestone 12 (web chat application) was planned on 2026-12-01 and cancelled on 2026-12-02 after its 12A trial failed the pass bar (section 2.15); Claude Code is the chat client. |
 | **Data** | Synthetic only |
 
 ## Status Legend
@@ -1624,7 +1624,7 @@ Planned on 2026-12-01, revised the same day for a local model (Ollama with `qwen
 | 11 | **Testing and documentation:** confidence and handover | Gap-filling tests, failure tests, setup and architecture docs | Test strategy and decision records | Agreed tests pass; a fresh setup works from the documents alone |
 | 12 | **Web chat application:** questions in a browser | Separate `chat-app/` with sign-in, a local model and an MCP client | Tool loops, token handling in a client, limits of local models and prompt injection | Two signed-in users get answers only about assigned patients, and the audit log names them |
 
-**Next step:** the owner's decision after the milestone 12A trial, which failed the pass bar (section 2.15). Milestone 12 adds a user interface and model calls, which were out of scope for the initial version (section 1). The MCP server itself still calls no model.
+**Next step:** none planned. Milestone 12 (web chat application) was cancelled on 2026-12-02 after its 12A trial failed the pass bar (section 2.15); the owner uses Claude Code as the client. The MCP server itself still calls no model.
 
 ---
 

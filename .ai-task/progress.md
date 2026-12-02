@@ -18,7 +18,7 @@ Last updated: 2026-12-02
 | 10A. Access rules and audit | Reviewed and accepted by the owner on 2026-12-01 |
 | 10B. HTTP, sign-in, rate limiting | Reviewed and accepted by the owner on 2026-12-01 |
 | 11. Testing and documentation | Reviewed and accepted by the owner on 2026-12-01 |
-| 12. Web chat application | Plan approved on 2026-12-01; 12A trial failed the pass bar, awaiting the owner's decision (`next-plan.md`) |
+| 12. Web chat application | Cancelled on 2026-12-02: the owner uses Claude Code as the chat client (`next-plan.md`) |
 
 ## History
 
